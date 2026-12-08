@@ -25,9 +25,13 @@ class InputManager {
     window.addEventListener('blur', this.onBlur);
   }
 
+  // No preventDefault() here. Phaser's keyboard ignores events that were
+  // already default-prevented, and this listener runs first, so preventing
+  // here made every scene key (←/→ and Space on Level Select, …) dead
+  // (starter bug B14). Phaser stops page scrolling instead: see
+  // `input.keyboard.capture` in src/main.ts.
   private onKeyDown = (event: KeyboardEvent): void => {
     if (CAPTURED.has(event.code)) {
-      event.preventDefault();
       if (event.repeat) return;
       this.held.add(event.code);
       if (JUMP_KEYS.includes(event.code)) this.jumpQueued = true;
@@ -35,10 +39,7 @@ class InputManager {
   };
 
   private onKeyUp = (event: KeyboardEvent): void => {
-    if (CAPTURED.has(event.code)) {
-      event.preventDefault();
-      this.held.delete(event.code);
-    }
+    if (CAPTURED.has(event.code)) this.held.delete(event.code);
   };
 
   private onBlur = (): void => {

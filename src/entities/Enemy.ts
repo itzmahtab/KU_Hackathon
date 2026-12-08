@@ -27,6 +27,12 @@ export abstract class Enemy extends Phaser.Physics.Arcade.Sprite {
 
   override preUpdate(time: number, delta: number): void {
     super.preUpdate(time, delta);
+    // Fell out of the level: remove it so it does not fall forever
+    // (starter bug B11).
+    if (this.y > this.scene.physics.world.bounds.bottom + 200) {
+      this.destroy();
+      return;
+    }
     if (this.alive) this.tick(time, delta);
   }
 

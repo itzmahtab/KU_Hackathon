@@ -77,13 +77,19 @@ export interface GameEvents {
   'game:over': { levelId: string; coins: number; score: number };
   toast: { text: string };
   'tuning:changed': { key: string; value: number };
+  'sound:muted': { muted: boolean };
 }
 
 /** Result handed to the ResultScene. */
 export interface RunResult {
   outcome: 'complete' | 'gameover';
   levelId: string;
+  /** Coins collected in this level (not the whole run). */
   coins: number;
+  /** Coins collected over the whole run. */
+  totalCoins: number;
   score: number;
   lives: number;
+  /** Deaths in this level. */
+  deaths: number;
 }

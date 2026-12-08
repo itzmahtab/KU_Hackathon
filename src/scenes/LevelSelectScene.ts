@@ -5,6 +5,7 @@ import { createBackground } from '@/core/background';
 import { WORLDS, type World } from '@/levels/worlds';
 import { save } from '@/systems/SaveManager';
 import { gameState } from '@/systems/GameState';
+import { sfx } from '@/systems/Sfx';
 import type { LevelDef } from '@/types';
 
 interface Card {
@@ -76,10 +77,13 @@ export class LevelSelectScene extends Phaser.Scene {
 
     this.select(0);
 
-    this.input.keyboard?.on('keydown-LEFT', () => this.move(-1));
-    this.input.keyboard?.on('keydown-RIGHT', () => this.move(1));
-    this.input.keyboard?.on('keydown-ENTER', () => this.startSelected());
-    this.input.keyboard?.on('keydown-SPACE', () => this.startSelected());
+    // Arrows or A/D navigate; Enter or any jump key confirms, matching the
+    // controls in the rulebook (starter bug B5).
+    for (const key of ['LEFT', 'A']) this.input.keyboard?.on(`keydown-${key}`, () => this.move(-1));
+    for (const key of ['RIGHT', 'D']) this.input.keyboard?.on(`keydown-${key}`, () => this.move(1));
+    for (const key of ['ENTER', 'SPACE', 'Z', 'W', 'UP']) {
+      this.input.keyboard?.on(`keydown-${key}`, () => this.startSelected());
+    }
     this.input.keyboard?.on('keydown-U', () => {
       save.unlockAll(WORLDS.flatMap((w) => w.levels.map((l) => l.id)));
       this.scene.restart();
@@ -169,6 +173,7 @@ export class LevelSelectScene extends Phaser.Scene {
   }
 
   private move(delta: number): void {
+    sfx.play('select');
     this.select(this.selected + delta);
   }
 
@@ -177,10 +182,12 @@ export class LevelSelectScene extends Phaser.Scene {
     if (!card) return;
 
     if (card.locked) {
+      sfx.play('hurt');
       this.cameras.main.shake(120, 0.004);
       return;
     }
 
+    sfx.play('confirm');
     gameState.startRun(card.level.id);
     this.scene.start(SCENES.GAME, { levelId: card.level.id });
   }

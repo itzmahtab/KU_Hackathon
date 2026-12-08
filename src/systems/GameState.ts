@@ -14,6 +14,15 @@ class GameState {
   /** Coins collected in the current level (saved as the level best). */
   levelCoins = 0;
   currentLevelId = '';
+  /** Deaths in the current level (reset when a new level starts). */
+  deaths = 0;
+
+  /**
+   * Coins and score when the current attempt began. A death or a restart
+   * rolls back to this, so coins that respawn cannot be farmed by dying
+   * (starter bug B1).
+   */
+  private attemptStart = { coins: 0, score: 0 };
 
   startRun(levelId: string): void {
     this.lives = 3;
@@ -26,6 +35,25 @@ class GameState {
   startLevel(levelId: string): void {
     this.currentLevelId = levelId;
     this.levelCoins = 0;
+    this.deaths = 0;
+    this.attemptStart = { coins: this.coins, score: this.score };
+  }
+
+  /**
+   * Start another attempt at the same level (after a death or a restart).
+   * Lives are kept; coins and score from the failed attempt are rolled back.
+   */
+  retryLevel(): void {
+    this.coins = this.attemptStart.coins;
+    this.score = this.attemptStart.score;
+    this.levelCoins = 0;
+    bus.emit('coins:changed', { coins: this.coins });
+    bus.emit('score:changed', { score: this.score });
+  }
+
+  /** Count a death in the current level. */
+  addDeath(): void {
+    this.deaths += 1;
   }
 
   addCoin(): void {
@@ -52,7 +80,9 @@ class GameState {
     this.coins = 0;
     this.score = 0;
     this.levelCoins = 0;
+    this.deaths = 0;
     this.currentLevelId = '';
+    this.attemptStart = { coins: 0, score: 0 };
   }
 }
 

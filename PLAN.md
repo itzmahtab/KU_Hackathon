@@ -286,6 +286,7 @@ The brief says the starter is "buggy, bad UX". These are what we found by readin
 | B10 | No sound, no mute. | none | `Sfx.ts` + `M` key to mute (saved between sessions). |
 | B11 | Enemies that fall off the map are never removed. | `src/entities/Enemy.ts` | Remove them once they're below the level. |
 | B13 | **↓ / S does nothing.** The controls guide says ↓/S is "duck / drop-through on one-way platforms", but `input.down` is never read anywhere. | `src/entities/Player.ts` | Implement drop-through on one-way platforms (on the ground). ↓ in the air becomes Slam once it's unlocked. |
+| B14 | **Menu keys are dead.** `InputManager` calls `preventDefault()` on arrows/Space/WASD/Z before Phaser sees them, and Phaser ignores default-prevented events, so ←/→ and Space on Level Select do nothing (found in playtest). | `src/systems/InputManager.ts` | ✅ Fixed: Phaser blocks page scrolling through `input.keyboard.capture` in `main.ts` instead. |
 | B12 | *(check in playtest)* Riding a moving platform relies on `body.blocked.down`. Make sure the ball doesn't slide off. | `GameScene.carryRiders` | Fall back to `touching.down` if needed. |
 
 ---

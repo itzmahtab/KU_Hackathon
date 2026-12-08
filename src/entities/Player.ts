@@ -2,6 +2,7 @@ import Phaser from 'phaser';
 import { DEPTH } from '@/config/game';
 import { TUNING } from '@/config/physics';
 import { input } from '@/systems/InputManager';
+import { sfx } from '@/systems/Sfx';
 import { approach } from '@/utils/math';
 import type { PlayerSpec } from '@/content/player';
 
@@ -38,6 +39,8 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
   private jumpCutDone = true;
   private invulnUntil = 0;
   private facing = 1;
+  /** Until this time, one-way platforms let the player fall through. */
+  private dropUntil = 0;
 
   constructor(scene: Phaser.Scene, x: number, y: number, spec: PlayerSpec) {
     super(scene, x, y, spec.texture, spec.anims.idle[0] ?? 0);
@@ -62,6 +65,11 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
     return time < this.invulnUntil;
   }
 
+  /** True while dropping through one-way platforms (↓ / S on the ground). */
+  isDropping(time: number): boolean {
+    return time < this.dropUntil;
+  }
+
   override update(time: number, delta: number): void {
     if (this.dead) return;
 
@@ -75,6 +83,9 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
     this.coyote = onGround ? TUNING.coyoteMs : Math.max(0, this.coyote - delta);
     if (input.consumeJump()) this.buffer = TUNING.jumpBufferMs;
     else this.buffer = Math.max(0, this.buffer - delta);
+
+    // --- drop through one-way platforms ----------------------------------
+    if (onGround && input.down) this.dropUntil = time + 220;
 
     // --- horizontal movement -------------------------------------------
     const dir = (input.right ? 1 : 0) - (input.left ? 1 : 0);
@@ -93,6 +104,7 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
     if (this.buffer > 0) {
       if (this.coyote > 0) {
         this.body.setVelocityY(-TUNING.jumpVelocity);
+        sfx.play('jump');
         this.buffer = 0;
         this.coyote = 0;
         this.jumpCutDone = false;

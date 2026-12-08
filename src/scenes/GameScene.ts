@@ -17,6 +17,7 @@ import { gameState } from '@/systems/GameState';
 import { input } from '@/systems/InputManager';
 import { LevelManager } from '@/systems/LevelManager';
 import { save } from '@/systems/SaveManager';
+import { sfx } from '@/systems/Sfx';
 import { TuningPanel } from '@/ui/TuningPanel';
 import type { LevelDef, RunResult } from '@/types';
 
@@ -31,6 +32,12 @@ export interface WorldGroups {
 
 interface GameSceneData {
   levelId?: string;
+  /**
+   * True when this is another attempt at the same level (death, R, or
+   * Restart in the pause menu). Coins and score roll back to the start of
+   * the attempt instead of carrying over.
+   */
+  retry?: boolean;
 }
 
 /**
@@ -68,7 +75,8 @@ export class GameScene extends Phaser.Scene {
     this.finished = false;
     this.dying = false;
     this.platformPrev.clear();
-    gameState.startLevel(def.id);
+    if (data.retry && gameState.currentLevelId === def.id) gameState.retryLevel();
+    else gameState.startLevel(def.id);
     input.clearTransient();
 
     this.physics.world.gravity.y = TUNING.gravity;
@@ -142,7 +150,13 @@ export class GameScene extends Phaser.Scene {
 
   private setupCollisions(): void {
     this.physics.add.collider(this.player, this.level.solids);
-    this.physics.add.collider(this.player, this.level.oneways);
+    // Holding ↓/S on a one-way platform drops through it (starter bug B13).
+    this.physics.add.collider(
+      this.player,
+      this.level.oneways,
+      undefined,
+      () => !this.player.isDropping(this.time.now),
+    );
     this.physics.add.collider(this.player, this.groups.platforms);
 
     this.physics.add.collider(this.groups.enemies, this.level.solids);
@@ -178,10 +192,11 @@ export class GameScene extends Phaser.Scene {
   }
 
   private bindKeys(): void {
-    this.input.keyboard?.on('keydown-ESC', () => this.pauseGame());
-    this.input.keyboard?.on('keydown-P', () => this.pauseGame());
+    this.input.keyboard?.on('keydown-ESC', () => this.requestPause());
+    this.input.keyboard?.on('keydown-P', () => this.requestPause());
     this.input.keyboard?.on('keydown-R', () => {
-      if (!this.finished) this.scene.restart({ levelId: this.levelDef.id });
+      if (!this.finished && !this.dying)
+        this.scene.restart({ levelId: this.levelDef.id, retry: true });
     });
     this.input.keyboard?.on('keydown-BACKTICK', () => {
       if (!this.tuning) this.tuning = new TuningPanel(this);
@@ -194,6 +209,7 @@ export class GameScene extends Phaser.Scene {
   private handleCoin(coin: Coin): void {
     if (!coin.collect()) return;
     gameState.addCoin();
+    sfx.play('coin');
     this.burst(coin.x, coin.y, 0xffd166, 6);
   }
 
@@ -206,6 +222,7 @@ export class GameScene extends Phaser.Scene {
     if (stomping) {
       enemy.kill();
       player.bounce();
+      sfx.play('stomp');
       gameState.addScore(enemy.points);
       this.burst(enemy.x, enemy.y, 0x9a6cff, 8);
       this.cameras.main.shake(70, 0.0035);
@@ -214,7 +231,13 @@ export class GameScene extends Phaser.Scene {
 
     if (!player.hurt(enemy.x, this.time.now)) return;
     this.burst(player.x, player.y, 0xff6b6b, 5);
-    if (!gameState.loseLife()) this.gameOver();
+    if (gameState.loseLife()) {
+      sfx.play('hurt');
+      return;
+    }
+    // Last heart lost to an enemy: die properly instead of keeping control
+    // for a moment (starter bug B6). The life is already spent.
+    this.killPlayer(false);
   }
 
   private handleSpring(spring: Spring): void {
@@ -223,21 +246,28 @@ export class GameScene extends Phaser.Scene {
     if (player.body.velocity.y < -50 || !spring.canTrigger()) return;
     spring.trigger();
     player.springBounce();
+    sfx.play('spring');
     this.burst(spring.x, spring.y - 8, 0xff8ba5, 6);
   }
 
   /* ------------------------------------------------------------- state */
 
-  private killPlayer(): void {
+  /**
+   * @param costLife false when the caller has already taken the life (an
+   *   enemy hit on the last heart), so it is not taken twice.
+   */
+  private killPlayer(costLife = true): void {
     if (this.dying || this.finished) return;
     this.dying = true;
 
     this.player.kill();
-    const alive = gameState.loseLife();
+    gameState.addDeath();
+    const alive = costLife ? gameState.loseLife() : gameState.lives > 0;
+    sfx.play('die');
     this.cameras.main.shake(140, 0.009);
 
     this.time.delayedCall(780, () => {
-      if (alive) this.scene.restart({ levelId: this.levelDef.id });
+      if (alive) this.scene.restart({ levelId: this.levelDef.id, retry: true });
       else this.gameOver();
     });
   }
@@ -269,6 +299,7 @@ export class GameScene extends Phaser.Scene {
       lives: gameState.lives,
     });
 
+    sfx.play('jingle');
     this.burst(this.player.x, this.player.y - 24, 0x7ef2d0, 18);
     this.cameras.main.flash(180, 255, 255, 255);
 
@@ -282,17 +313,24 @@ export class GameScene extends Phaser.Scene {
     const result: RunResult = {
       outcome,
       levelId: this.levelDef.id,
-      coins: gameState.coins,
+      coins: gameState.levelCoins,
+      totalCoins: gameState.coins,
       score: gameState.score,
       lives: outcome === 'gameover' ? 0 : gameState.lives,
+      deaths: gameState.deaths,
     };
 
     this.scene.stop(SCENES.HUD);
     this.scene.start(SCENES.RESULT, result);
   }
 
-  private pauseGame(): void {
-    if (this.finished || this.dying) return;
+  /**
+   * Pause, unless the level is ending or the player is dying. The HUD's pause
+   * button calls this too, so both paths share one guard (starter bug B7).
+   */
+  requestPause(): void {
+    if (this.finished || this.dying || !this.scene.isActive()) return;
+    sfx.play('pause');
     this.scene.pause();
     this.scene.launch(SCENES.PAUSE, { levelId: this.levelDef.id });
   }

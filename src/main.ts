@@ -23,6 +23,13 @@ const config: Phaser.Types.Core.GameConfig = {
     mode: Phaser.Scale.FIT,
     autoCenter: Phaser.Scale.CENTER_BOTH,
   },
+  input: {
+    keyboard: {
+      // Keys whose browser default (scrolling the page) Phaser should block.
+      // Arrows, Space, W/A/S/D and Z.
+      capture: [37, 38, 39, 40, 32, 87, 65, 83, 68, 90],
+    },
+  },
   physics: {
     default: 'arcade',
     arcade: {

@@ -5,6 +5,7 @@ import { TEX } from '@/core/textures';
 import { getLevel } from '@/levels/worlds';
 import { gameState } from '@/systems/GameState';
 import { TouchControls } from '@/ui/TouchControls';
+import type { GameScene } from '@/scenes/GameScene';
 
 /**
  * Heads-up display, running as a parallel scene above the game.
@@ -17,6 +18,8 @@ export class HudScene extends Phaser.Scene {
   private scoreText!: Phaser.GameObjects.Text;
   private livesText!: Phaser.GameObjects.Text;
   private toast!: Phaser.GameObjects.Text;
+  /** Pending fade-out of the current toast; cancelled when a new one shows. */
+  private toastTimer?: Phaser.Time.TimerEvent;
   private touch?: TouchControls;
   private unsubscribers: Array<() => void> = [];
   private levelId = '';
@@ -121,24 +124,29 @@ export class HudScene extends Phaser.Scene {
   }
 
   private showToast(text: string): void {
+    // Cancel the previous toast's fade-out, or it would hide this one early
+    // (starter bug B3).
+    this.toastTimer?.remove(false);
+    this.toastTimer = undefined;
     this.tweens.killTweensOf(this.toast);
-    this.toast.setText(text).setAlpha(0);
 
-    this.tweens.add({
-      targets: this.toast,
-      alpha: 1,
-      duration: 180,
-      onComplete: () => {
-        this.time.delayedCall(4200, () => {
-          this.tweens.add({ targets: this.toast, alpha: 0, duration: 400 });
-        });
-      },
+    if (!text) {
+      this.toast.setAlpha(0);
+      return;
+    }
+
+    this.toast.setText(text).setAlpha(0);
+    this.tweens.add({ targets: this.toast, alpha: 1, duration: 180 });
+    this.toastTimer = this.time.delayedCall(4400, () => {
+      this.toastTimer = undefined;
+      this.tweens.add({ targets: this.toast, alpha: 0, duration: 400 });
     });
   }
 
+  /** Uses the game scene's own guard: no pausing while dying or finishing (bug B7). */
   private pauseGame(): void {
     if (this.scene.isPaused(SCENES.GAME)) return;
-    this.scene.pause(SCENES.GAME);
-    this.scene.launch(SCENES.PAUSE, { levelId: this.levelId });
+    const game = this.scene.get(SCENES.GAME) as GameScene;
+    game.requestPause();
   }
 }
