@@ -61,6 +61,11 @@ export function registerLevel(level: LevelDef): void {
   runtimeLevels.set(level.id, level);
 }
 
+/** The authored campaign, in play order (no runtime levels). */
+export function campaignLevels(): LevelDef[] {
+  return WORLDS.flatMap((world) => world.levels);
+}
+
 export function allLevels(): LevelDef[] {
   return [...WORLDS.flatMap((world) => world.levels), ...runtimeLevels.values()];
 }
@@ -69,8 +74,9 @@ export function getLevel(id: string): LevelDef | undefined {
   return allLevels().find((level) => level.id === id);
 }
 
+/** The next campaign level. Runtime levels (generated sectors) have none. */
 export function nextLevel(id: string): LevelDef | undefined {
-  const levels = allLevels();
+  const levels = campaignLevels();
   const index = levels.findIndex((level) => level.id === id);
   return index >= 0 ? levels[index + 1] : undefined;
 }
