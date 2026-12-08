@@ -2,6 +2,7 @@ import Phaser from 'phaser';
 import { DEPTH, GAME } from '@/config/game';
 import { TEX } from '@/core/textures';
 import type { GameScene } from '@/scenes/GameScene';
+import { glow } from '@/ui/Fx';
 
 /**
  * The Cipher Gate (level exit). Its origin is at the bottom so it always
@@ -64,6 +65,7 @@ export class Goal extends Phaser.Physics.Arcade.Image {
     if (!this.locked) return;
     this.locked = false;
     this.clearTint();
+    glow(this, 0x7ef2d0, 5);
     const icon = this.lockIcon;
     const label = this.label;
     this.lockIcon = undefined;

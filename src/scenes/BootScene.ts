@@ -175,7 +175,7 @@ export class TitleScene extends Phaser.Scene {
       .text(
         centerX,
         448,
-        '←→/AD roll   SPACE jump   ↓ drop   ESC pause   M sound   N music   L LCD   F frame   ~ tuning',
+        '←→/AD roll   SPACE jump   ↓ drop   ESC pause   M sound   N music   L LCD   ~ tuning',
         {
           fontFamily: GAME.MONO,
           fontSize: '13px',

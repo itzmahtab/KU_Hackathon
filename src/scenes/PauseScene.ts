@@ -84,7 +84,7 @@ export class PauseScene extends Phaser.Scene {
     }).setOrigin(0.5, 0);
 
     // Settings and the cheat-code status.
-    const settings = `M sound: ${sfx.muted ? 'off' : 'on'}    N music: ${music.enabled ? 'on' : 'off'}    L LCD    F frame`;
+    const settings = `M sound: ${sfx.muted ? 'off' : 'on'}    N music: ${music.enabled ? 'on' : 'off'}    L LCD mode`;
     this.label(cx, 458, settings, { fontFamily: GAME.MONO, fontSize: '11px', color: '#9fb4cc' });
 
     let cheat = '';

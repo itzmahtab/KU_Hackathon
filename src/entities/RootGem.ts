@@ -9,6 +9,7 @@ import { save } from '@/systems/SaveManager';
 import { sfx } from '@/systems/Sfx';
 import type { Ball } from '@/entities/Ball';
 import type { GameScene } from '@/scenes/GameScene';
+import { glow } from '@/ui/Fx';
 
 /**
  * A hidden Root Gem: one per level, saved the moment you grab it.
@@ -28,6 +29,7 @@ export class RootGem extends Phaser.Physics.Arcade.Image implements Trigger {
     this.setDepth(DEPTH.items);
     this.owned = save.hasGem(gameState.currentLevelId);
     if (this.owned) this.setAlpha(0.3);
+    else glow(this, 0x7ef2ff, 4);
 
     scene.tweens.add({
       targets: this,

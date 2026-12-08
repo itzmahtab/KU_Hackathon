@@ -4,6 +4,7 @@ import { TEX } from '@/core/textures';
 import { joinTriggers, type Trigger } from '@/entities/Trigger';
 import type { Ball } from '@/entities/Ball';
 import type { GameScene } from '@/scenes/GameScene';
+import { glow } from '@/ui/Fx';
 
 /**
  * A Data Ring. Each one carries one letter of the level's code word; fly
@@ -27,6 +28,7 @@ export class Ring extends Phaser.Physics.Arcade.Image implements Trigger {
     this.body.setSize(30, 30);
     this.body.setOffset(5, 5);
     this.setDepth(DEPTH.items).setTint(0x7ef2d0);
+    glow(this, 0x7ef2d0, 3);
 
     this.label = scene.add
       .text(x, y, this.letter, {

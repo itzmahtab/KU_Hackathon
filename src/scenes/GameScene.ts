@@ -31,6 +31,7 @@ import { sfx } from '@/systems/Sfx';
 import { music, type TrackName } from '@/systems/Music';
 import { isUpgradeId, UPGRADES, type UpgradeId } from '@/systems/Upgrades';
 import { TuningPanel } from '@/ui/TuningPanel';
+import { vignette } from '@/ui/Fx';
 import type { LevelDef, PowerKind, RunResult, SpawnSpec } from '@/types';
 
 export interface WorldGroups {
@@ -177,6 +178,9 @@ export class GameScene extends Phaser.Scene {
     this.refreshGate(true);
     this.setupCamera();
     this.setupCollisions();
+    vignette(this, this.boss ? 0.42 : 0.28);
+    if ((this.boss as Corruptor | undefined)?.alive) this.bossWarning();
+    this.scheduleGlitch(theme.accent);
 
     // HUD is a parallel scene so it never scrolls or fades with the camera.
     this.scene.launch(SCENES.HUD, { levelId: def.id });
@@ -964,6 +968,92 @@ export class GameScene extends Phaser.Scene {
         });
       });
     }
+  }
+
+  /**
+   * Now and then the corrupted signal "tears" the screen: a few coloured
+   * bars and a tiny camera jolt for a tenth of a second. Pure decoration.
+   */
+  private scheduleGlitch(color: number): void {
+    this.time.delayedCall(Phaser.Math.Between(7000, 14000), () => {
+      if (!this.scene.isActive()) return;
+      if (!this.finished && !this.dying) this.glitchTear(color);
+      this.scheduleGlitch(color);
+    });
+  }
+
+  /** Flashing WARNING banner and alarm as the boss arrives. */
+  private bossWarning(): void {
+    const cy = GAME.HEIGHT / 2 - 20;
+    const band = this.add
+      .rectangle(GAME.WIDTH / 2, cy, GAME.WIDTH, 90, 0x14040a, 0.85)
+      .setScrollFactor(0)
+      .setDepth(DEPTH.effects + 6);
+    const stripes = this.add
+      .graphics()
+      .setScrollFactor(0)
+      .setDepth(DEPTH.effects + 6);
+    stripes.fillStyle(0xff1f4a, 0.9);
+    for (let x = -40; x < GAME.WIDTH + 40; x += 40) {
+      stripes.fillTriangle(x, cy - 45, x + 20, cy - 45, x, cy - 35);
+      stripes.fillTriangle(x, cy + 45, x + 20, cy + 45, x + 20, cy + 35);
+    }
+    stripes.fillRect(0, cy - 45, GAME.WIDTH, 4);
+    stripes.fillRect(0, cy + 41, GAME.WIDTH, 4);
+    const title = this.add
+      .text(GAME.WIDTH / 2, cy - 12, '⚠  WARNING  ⚠', {
+        fontFamily: GAME.FONT,
+        fontSize: '38px',
+        fontStyle: 'bold',
+        color: '#ff1f4a',
+        stroke: '#000000',
+        strokeThickness: 6,
+      })
+      .setOrigin(0.5)
+      .setScrollFactor(0)
+      .setDepth(DEPTH.effects + 7);
+    const sub = this.add
+      .text(GAME.WIDTH / 2, cy + 22, 'THE CORRUPTOR HAS ENTERED THE CORE', {
+        fontFamily: GAME.MONO,
+        fontSize: '15px',
+        fontStyle: 'bold',
+        color: '#ffd0d6',
+      })
+      .setOrigin(0.5)
+      .setScrollFactor(0)
+      .setDepth(DEPTH.effects + 7);
+    const parts = [band, stripes, title, sub];
+    this.tweens.add({ targets: title, alpha: 0.25, duration: 160, yoyo: true, repeat: 6 });
+    for (let i = 0; i < 3; i++) this.time.delayedCall(i * 500, () => sfx.play('hurt'));
+    this.cameras.main.shake(900, 0.006);
+    this.time.delayedCall(2300, () =>
+      this.tweens.add({
+        targets: parts,
+        alpha: 0,
+        duration: 300,
+        onComplete: () => parts.forEach((p) => p.destroy()),
+      }),
+    );
+  }
+
+  /** One screen tear (also used for boss roars). */
+  glitchTear(color: number, bars = 4): void {
+    const cam = this.cameras.main;
+    const parts: Phaser.GameObjects.Rectangle[] = [];
+    for (let i = 0; i < bars; i++) {
+      const h = Phaser.Math.Between(4, 18);
+      const y = Phaser.Math.Between(60, GAME.HEIGHT - 20);
+      const tint = i % 2 === 0 ? color : 0x3fd9ff;
+      parts.push(
+        this.add
+          .rectangle(GAME.WIDTH / 2 + Phaser.Math.Between(-40, 40), y, GAME.WIDTH, h, tint, 0.28)
+          .setScrollFactor(0)
+          .setDepth(DEPTH.effects + 5)
+          .setBlendMode(Phaser.BlendModes.ADD),
+      );
+    }
+    cam.shake(90, 0.003);
+    this.time.delayedCall(110, () => parts.forEach((p) => p.destroy()));
   }
 
   /** Freeze physics for a few ms: makes hits feel heavy. */

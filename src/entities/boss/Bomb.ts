@@ -10,7 +10,7 @@ export class Bomb extends Phaser.Physics.Arcade.Sprite {
 
   private popped = false;
 
-  constructor(scene: GameScene, x: number, y: number) {
+  constructor(scene: GameScene, x: number, y: number, vx = 0) {
     super(scene, x, y, TEX.bomb);
     scene.add.existing(this);
     scene.physics.add.existing(this);
@@ -18,7 +18,7 @@ export class Bomb extends Phaser.Physics.Arcade.Sprite {
     this.body.setSize(12, 12);
     this.body.setOffset(3, 4);
     this.body.setGravityY(-1100);
-    this.body.setVelocityY(40);
+    this.body.setVelocity(vx, 40);
     this.setDepth(DEPTH.effects - 1);
   }
 

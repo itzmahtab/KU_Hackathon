@@ -4,6 +4,7 @@ import { TEX } from '@/core/textures';
 import { joinTriggers, type Trigger } from '@/entities/Trigger';
 import type { Ball } from '@/entities/Ball';
 import type { GameScene } from '@/scenes/GameScene';
+import { glow } from '@/ui/Fx';
 import type { PowerKind } from '@/types';
 
 export const POWER_LOOK: Record<PowerKind, { tint: number; letter: string; name: string }> = {
@@ -32,6 +33,7 @@ export class PowerCapsule extends Phaser.Physics.Arcade.Image implements Trigger
     scene.physics.add.existing(this);
     joinTriggers(this, scene.groups.triggers);
     this.setTint(POWER_LOOK[kind].tint).setDepth(DEPTH.items);
+    glow(this, POWER_LOOK[kind].tint, kind === 'titan' ? 6 : 3);
     this.label = scene.add
       .text(x, y - 1, POWER_LOOK[kind].letter, {
         fontFamily: GAME.MONO,

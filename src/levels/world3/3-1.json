@@ -96,8 +96,8 @@
     {
       "type": "boss.corruptor",
       "x": 15,
-      "y": 4,
-      "hp": 9
+      "y": 5,
+      "hp": 12
     },
     {
       "type": "goal",

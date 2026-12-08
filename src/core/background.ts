@@ -87,6 +87,62 @@ function createRetroBackground(scene: Phaser.Scene, theme: Theme, widthPx: numbe
     }
   });
 
+  // Circuit traces with glowing pulses running along them.
+  const traceFactor = 0.3;
+  const traceWidth = widthPx * traceFactor + GAME.WIDTH + 200;
+  const traces = scene.add
+    .graphics()
+    .setScrollFactor(traceFactor)
+    .setDepth(DEPTH.hills - 1);
+  traces.lineStyle(2, theme.cloud, 0.16);
+  let tSeed = 7;
+  const pulseColor = theme.accent;
+  for (let x = 40; x < traceWidth; x += 170) {
+    tSeed = (tSeed * 11 + 3) % 29;
+    const y1 = 60 + (tSeed / 29) * 200;
+    const y2 = y1 + (tSeed % 2 === 0 ? 46 : -38);
+    const points = [
+      { x, y: y1 },
+      { x: x + 60, y: y1 },
+      { x: x + 90, y: y2 },
+      { x: x + 150, y: y2 },
+    ];
+    traces.beginPath();
+    traces.moveTo(points[0].x, points[0].y);
+    for (const p of points.slice(1)) traces.lineTo(p.x, p.y);
+    traces.strokePath();
+    traces.fillStyle(theme.cloud, 0.28);
+    traces.fillCircle(points[0].x, points[0].y, 4);
+    traces.fillRect(points[3].x - 4, points[3].y - 4, 8, 8);
+
+    // A light pulse travelling along the trace.
+    const pulse = scene.add
+      .rectangle(points[0].x, points[0].y, 6, 6, pulseColor, 0.9)
+      .setScrollFactor(traceFactor)
+      .setDepth(DEPTH.hills - 1);
+    scene.tweens.chain({
+      targets: pulse,
+      loop: -1,
+      delay: (tSeed % 7) * 300,
+      tweens: points.slice(1).map((p) => ({ x: p.x, y: p.y, duration: 500 })),
+    });
+  }
+
+  // Floating data motes drifting up across the screen.
+  const motes = scene.add.particles(0, 0, 'particle', {
+    x: { min: 0, max: GAME.WIDTH },
+    y: GAME.HEIGHT + 10,
+    lifespan: 7000,
+    speedY: { min: -40, max: -18 },
+    speedX: { min: -8, max: 8 },
+    scale: { start: 0.45, end: 0.1 },
+    alpha: { start: 0.45, end: 0 },
+    tint: [theme.accent, theme.cloud],
+    frequency: 260,
+  });
+  motes.setScrollFactor(0).setDepth(DEPTH.clouds + 1);
+  motes.fastForward(6000);
+
   // Drifting binary rain, very subtle.
   const color = `#${retro.digits.toString(16).padStart(6, '0')}`;
   const cols = Math.ceil((widthPx * 0.15 + GAME.WIDTH) / 72);

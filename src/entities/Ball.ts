@@ -8,6 +8,7 @@ import { input } from '@/systems/InputManager';
 import { sfx } from '@/systems/Sfx';
 import type { UpgradeId } from '@/systems/Upgrades';
 import { approach } from '@/utils/math';
+import { glow } from '@/ui/Fx';
 import type { PlayerSpec } from '@/content/player';
 import type { GameScene } from '@/scenes/GameScene';
 import type { BallSize, PowerKind } from '@/types';
@@ -54,6 +55,7 @@ export class Ball extends Player {
 
   private skin: Phaser.GameObjects.Image;
   private glow: Phaser.GameObjects.Graphics;
+  private trail: Phaser.GameObjects.Particles.ParticleEmitter;
   private roll = 0;
   private wasOnGround = false;
   private lastVy = 0;
@@ -81,9 +83,25 @@ export class Ball extends Player {
 
     this.glow = scene.add.graphics().setDepth(DEPTH.player - 1);
     this.skin = scene.add.image(x, y, TEX.bit, 0).setDepth(DEPTH.player);
+    glow(this.skin, 0x3fd9ff, 3);
+
+    // A trail of data bits behind Bit when it moves fast.
+    this.trail = scene.add.particles(0, 0, TEX.particle, {
+      follow: this.skin,
+      frequency: 28,
+      lifespan: 320,
+      speed: { min: 5, max: 30 },
+      scale: { start: 0.55, end: 0 },
+      alpha: { start: 0.7, end: 0 },
+      tint: [0x7ef2ff, 0x3fd9ff, 0xffffff],
+      emitting: false,
+    });
+    this.trail.setDepth(DEPTH.player - 2);
+
     this.once('destroy', () => {
       this.skin.destroy();
       this.glow.destroy();
+      this.trail.destroy();
     });
   }
 
@@ -419,6 +437,10 @@ export class Ball extends Player {
     } else if (this.isTinted) this.skin.setTint(this.tintTopLeft);
     else if (this.golden) this.skin.setTint(0xffd166);
     else this.skin.clearTint();
+
+    const speed = Math.hypot(this.body.velocity.x, this.body.velocity.y);
+    this.trail.emitting = !this.dead && speed > 230;
+    if (this.isTitan(time)) this.trail.setParticleTint(0xff5a3a);
 
     const g = this.glow;
     g.clear();

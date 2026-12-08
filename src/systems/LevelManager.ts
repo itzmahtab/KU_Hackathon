@@ -117,6 +117,12 @@ export class LevelManager {
                 .image(px, py, exposedTop ? TEX.blockRetroTop : TEX.blockRetro)
                 .setTint(retro.tile)
                 .setDepth(DEPTH.tiles);
+              if (exposedTop) {
+                // A thin lit edge on walkable tops.
+                this.scene.add
+                  .rectangle(px, py - this.tileSize / 2 + 1, this.tileSize, 2, retro.oneway, 0.85)
+                  .setDepth(DEPTH.tiles + 1);
+              }
             } else {
               this.scene.add
                 .image(px, py, exposedTop ? TEX.tileGrass : TEX.tileDirt)

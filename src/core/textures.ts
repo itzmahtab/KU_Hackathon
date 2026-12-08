@@ -526,6 +526,14 @@ function drawBlockRetro(ctx: Ctx, top: boolean): void {
   for (let y = 6; y < 30; y += 8) {
     for (let x = 6 + ((y / 8) % 2) * 4; x < 30; x += 8) ctx.fillRect(x, y, 2, 2);
   }
+  // Etched circuit trace with a solder pad.
+  ctx.fillStyle = '#a8a8a8';
+  ctx.fillRect(4, 18, 14, 2);
+  ctx.fillRect(16, 18, 2, 9);
+  ctx.fillRect(16, 25, 12, 2);
+  ctx.fillStyle = '#f2f2f2';
+  ctx.fillRect(3, 17, 4, 4);
+  ctx.fillRect(26, 24, 4, 4);
   if (top) {
     ctx.fillStyle = '#ffffff';
     ctx.fillRect(0, 0, 32, 5);
@@ -722,43 +730,105 @@ function drawOracle(ctx: Ctx): void {
   for (let x = 7; x < 26; x += 4) ctx.fillRect(x, 34, 2, 2);
 }
 
-/** The Corruptor: 112×88 virus shell. The core is a separate sprite. */
+/**
+ * The Corruptor: a 128×104 horned virus with a jagged maw and glowing cracks.
+ * Its pupils (which track Bit) and its core are drawn separately.
+ */
 function drawBoss(ctx: Ctx): void {
-  ctx.clearRect(0, 0, 112, 88);
-  // spikes
-  ctx.fillStyle = '#5a0f22';
-  for (let i = 0; i < 10; i++) {
-    const a = (i / 10) * Math.PI * 2;
-    const x = 56 + Math.cos(a) * 40;
-    const y = 46 + Math.sin(a) * 34;
+  ctx.clearRect(0, 0, 128, 104);
+  const cx = 64;
+  const cy = 56;
+  // Horns.
+  ctx.fillStyle = '#2a0610';
+  for (const dir of [-1, 1]) {
     ctx.beginPath();
-    ctx.moveTo(x - 6, y);
-    ctx.lineTo(56 + Math.cos(a) * 54, 46 + Math.sin(a) * 44);
-    ctx.lineTo(x + 6, y);
+    ctx.moveTo(cx + dir * 18, cy - 30);
+    ctx.quadraticCurveTo(cx + dir * 40, cy - 46, cx + dir * 34, cy - 56);
+    ctx.lineTo(cx + dir * 30, cy - 34);
     ctx.closePath();
     ctx.fill();
   }
+  // Spikes all around.
+  ctx.fillStyle = '#4a0a1a';
+  for (let i = 0; i < 14; i++) {
+    const a = (i / 14) * Math.PI * 2 + 0.2;
+    const r1 = 38;
+    const r2 = i % 2 === 0 ? 58 : 50;
+    ctx.beginPath();
+    ctx.moveTo(cx + Math.cos(a - 0.16) * r1, cy + Math.sin(a - 0.16) * r1 * 0.85);
+    ctx.lineTo(cx + Math.cos(a) * r2, cy + Math.sin(a) * r2 * 0.85);
+    ctx.lineTo(cx + Math.cos(a + 0.16) * r1, cy + Math.sin(a + 0.16) * r1 * 0.85);
+    ctx.closePath();
+    ctx.fill();
+  }
+  // Body.
   ctx.beginPath();
-  ctx.ellipse(56, 46, 42, 34, 0, 0, Math.PI * 2);
-  const body = ctx.createRadialGradient(46, 34, 6, 56, 46, 44);
-  body.addColorStop(0, '#ff6b81');
-  body.addColorStop(1, '#7a1028');
+  ctx.ellipse(cx, cy, 44, 38, 0, 0, Math.PI * 2);
+  const body = ctx.createRadialGradient(cx - 12, cy - 14, 4, cx, cy, 46);
+  body.addColorStop(0, '#b3203f');
+  body.addColorStop(0.6, '#5c0b22');
+  body.addColorStop(1, '#1c0309');
   ctx.fillStyle = body;
   ctx.fill();
   ctx.lineWidth = 3;
-  ctx.strokeStyle = '#2a0610';
+  ctx.strokeStyle = '#0d0205';
   ctx.stroke();
-  // glitch bars
-  ctx.fillStyle = 'rgba(0, 0, 0, 0.35)';
-  ctx.fillRect(24, 36, 30, 3);
-  ctx.fillRect(60, 56, 26, 3);
-  // eyes
-  ctx.fillStyle = '#fff1a8';
-  ctx.fillRect(36, 40, 12, 6);
-  ctx.fillRect(64, 40, 12, 6);
-  ctx.fillStyle = '#14040a';
-  ctx.fillRect(41, 41, 4, 4);
-  ctx.fillRect(66, 41, 4, 4);
+  // Glowing cracks.
+  ctx.strokeStyle = '#ff3af2';
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.moveTo(cx - 34, cy - 4);
+  ctx.lineTo(cx - 24, cy + 2);
+  ctx.lineTo(cx - 28, cy + 14);
+  ctx.moveTo(cx + 30, cy - 18);
+  ctx.lineTo(cx + 22, cy - 8);
+  ctx.lineTo(cx + 34, cy + 6);
+  ctx.moveTo(cx - 6, cy - 34);
+  ctx.lineTo(cx + 2, cy - 24);
+  ctx.stroke();
+  // Angry brows and eye sockets.
+  ctx.fillStyle = '#0d0205';
+  for (const dir of [-1, 1]) {
+    ctx.beginPath();
+    ctx.moveTo(cx + dir * 8, cy - 8);
+    ctx.lineTo(cx + dir * 32, cy - 18);
+    ctx.lineTo(cx + dir * 30, cy - 4);
+    ctx.lineTo(cx + dir * 10, cy);
+    ctx.closePath();
+    ctx.fill();
+  }
+  // Maw with teeth.
+  ctx.beginPath();
+  ctx.moveTo(cx - 26, cy + 12);
+  ctx.quadraticCurveTo(cx, cy + 38, cx + 26, cy + 12);
+  ctx.quadraticCurveTo(cx, cy + 22, cx - 26, cy + 12);
+  ctx.closePath();
+  ctx.fillStyle = '#0d0205';
+  ctx.fill();
+  ctx.fillStyle = '#ffe9d6';
+  for (let i = 0; i < 6; i++) {
+    const tx = cx - 20 + i * 8;
+    ctx.beginPath();
+    ctx.moveTo(tx, cy + 15);
+    ctx.lineTo(tx + 3, cy + 23);
+    ctx.lineTo(tx + 6, cy + 15);
+    ctx.closePath();
+    ctx.fill();
+  }
+  for (let i = 0; i < 5; i++) {
+    const tx = cx - 16 + i * 8;
+    ctx.beginPath();
+    ctx.moveTo(tx, cy + 29);
+    ctx.lineTo(tx + 3, cy + 22);
+    ctx.lineTo(tx + 6, cy + 29);
+    ctx.closePath();
+    ctx.fill();
+  }
+  // Corrupted pixel blocks dripping off the body.
+  ctx.fillStyle = '#ff3a5c';
+  ctx.fillRect(cx - 40, cy + 22, 6, 6);
+  ctx.fillRect(cx + 36, cy + 16, 5, 5);
+  ctx.fillRect(cx + 26, cy + 34, 4, 4);
 }
 
 function drawBossCore(ctx: Ctx): void {
@@ -850,7 +920,7 @@ export function createGameTextures(scene: Phaser.Scene): void {
   makeCanvas(scene, TEX.gem, 24, 24, drawGem);
   makeCanvas(scene, TEX.capsule, 28, 28, drawCapsule);
   makeCanvas(scene, TEX.oracle, 32, 40, drawOracle);
-  makeCanvas(scene, TEX.boss, 112, 88, drawBoss);
+  makeCanvas(scene, TEX.boss, 128, 104, drawBoss);
   makeCanvas(scene, TEX.bossCore, 32, 32, drawBossCore);
   makeCanvas(scene, TEX.bomb, 18, 18, drawBomb);
   makeCanvas(scene, TEX.shockwave, 40, 28, drawShockwave);

@@ -110,7 +110,7 @@ export const HELP_PAGES: Page[] = [
       {
         glyph: 'M N',
         title: 'Sound and look',
-        text: 'M mutes everything, N toggles music, L switches LCD mode, F toggles the handheld frame.',
+        text: 'M mutes everything, N toggles music, L switches LCD mode.',
       },
     ],
   },
@@ -188,7 +188,7 @@ export const HELP_PAGES: Page[] = [
       {
         icon: { texture: TEX.boss, scale: 0.4 },
         title: 'The Corruptor',
-        text: 'Dodge its bombs. After it crashes down, land on the glowing core. A slam does double damage.',
+        text: 'Bombs, laser strikes (watch for the red line), homing orbs. After it crashes down, land on the glowing core. A slam does double damage.',
       },
     ],
   },

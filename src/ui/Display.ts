@@ -1,15 +1,14 @@
 /**
  * The retro handheld presentation, done in CSS around the canvas so it costs
- * nothing per frame and works with both renderers:
+ * nothing per frame and works with both renderers.
  *
- *   F  toggles the handheld frame (bezel, label, speaker grille)
- *   L  toggles LCD mode (green-tinted screen + scanlines)
- *
- * Both choices are saved. The frame starts off on narrow screens.
+ *   - The handheld frame shows automatically on screens wide enough for it
+ *     and hides on narrow ones (phones). There is no key for it.
+ *   - L toggles LCD mode (green-tinted screen + scanlines). Saved.
  */
 
-const FRAME_KEY = 'decodify.frame.v1';
 const LCD_KEY = 'decodify.lcd.v1';
+const FRAME_MIN_WIDTH = 760;
 
 function read(key: string, fallback: boolean): boolean {
   try {
@@ -33,28 +32,22 @@ function refreshScale(): void {
   requestAnimationFrame(() => window.__DECODIFY__?.scale.refresh());
 }
 
-function apply(frame: boolean, lcd: boolean): void {
-  document.body.classList.toggle('no-frame', !frame);
+function apply(lcd: boolean): void {
+  document.body.classList.toggle('no-frame', window.innerWidth < FRAME_MIN_WIDTH);
   document.body.classList.toggle('lcd', lcd);
   refreshScale();
 }
 
 export function installDisplayToggles(): void {
   if (typeof window === 'undefined' || typeof document === 'undefined') return;
-  let frame = read(FRAME_KEY, window.innerWidth >= 760);
   let lcd = read(LCD_KEY, false);
-  apply(frame, lcd);
+  apply(lcd);
 
+  window.addEventListener('resize', () => apply(lcd));
   window.addEventListener('keydown', (event) => {
-    if (event.repeat) return;
-    if (event.code === 'KeyF') {
-      frame = !frame;
-      write(FRAME_KEY, frame);
-      apply(frame, lcd);
-    } else if (event.code === 'KeyL') {
-      lcd = !lcd;
-      write(LCD_KEY, lcd);
-      apply(frame, lcd);
-    }
+    if (event.repeat || event.code !== 'KeyL') return;
+    lcd = !lcd;
+    write(LCD_KEY, lcd);
+    apply(lcd);
   });
 }
