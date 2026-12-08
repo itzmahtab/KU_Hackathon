@@ -90,7 +90,7 @@ Level authors are protected by the validator: `npm run validate` rejects a ring 
 
 ## Polish and feedback
 
-- **Glow lighting and atmosphere** (WebGL): glow on Bit, rings, gems, capsules, the open gate and the boss; a vignette; a trail of data bits behind Bit at speed; circuit-board backgrounds with light pulses running along the traces; floating data motes; circuit-etched tiles with lit top edges; and every few seconds the "corrupted signal" briefly tears the screen.
+- **Glow lighting and atmosphere** (WebGL): glow on Bit, rings, gems, capsules, the open gate and the boss; a vignette; a trail of data bits behind Bit at speed; circuit-board backgrounds with light pulses running along the traces; floating data motes; circuit-etched tiles with lit top edges.
 - **A boss that looks the part**: The Corruptor is a horned, fanged virus with glowing magenta cracks, eyes that follow Bit, red/cyan glitch copies and a smoky aura. It gets redder and more unstable in phase 3.
 - **Retro handheld presentation**: the game sits in a CSS handheld frame (shown automatically on wide screens), with an optional LCD mode (`L`) that tints the screen green and adds scanlines.
 - **Three new pixel themes** (`lcd`, `amber`, `alert`) with tinted pixel-block tiles, stepped pixel hills and drifting binary rain.

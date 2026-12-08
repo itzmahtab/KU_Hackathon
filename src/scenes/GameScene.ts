@@ -180,7 +180,6 @@ export class GameScene extends Phaser.Scene {
     this.setupCollisions();
     vignette(this, this.boss ? 0.42 : 0.28);
     if ((this.boss as Corruptor | undefined)?.alive) this.bossWarning();
-    this.scheduleGlitch(theme.accent);
 
     // HUD is a parallel scene so it never scrolls or fades with the camera.
     this.scene.launch(SCENES.HUD, { levelId: def.id });
@@ -970,18 +969,6 @@ export class GameScene extends Phaser.Scene {
     }
   }
 
-  /**
-   * Now and then the corrupted signal "tears" the screen: a few coloured
-   * bars and a tiny camera jolt for a tenth of a second. Pure decoration.
-   */
-  private scheduleGlitch(color: number): void {
-    this.time.delayedCall(Phaser.Math.Between(7000, 14000), () => {
-      if (!this.scene.isActive()) return;
-      if (!this.finished && !this.dying) this.glitchTear(color);
-      this.scheduleGlitch(color);
-    });
-  }
-
   /** Flashing WARNING banner and alarm as the boss arrives. */
   private bossWarning(): void {
     const cy = GAME.HEIGHT / 2 - 20;
@@ -1034,26 +1021,6 @@ export class GameScene extends Phaser.Scene {
         onComplete: () => parts.forEach((p) => p.destroy()),
       }),
     );
-  }
-
-  /** One screen tear (also used for boss roars). */
-  glitchTear(color: number, bars = 4): void {
-    const cam = this.cameras.main;
-    const parts: Phaser.GameObjects.Rectangle[] = [];
-    for (let i = 0; i < bars; i++) {
-      const h = Phaser.Math.Between(4, 18);
-      const y = Phaser.Math.Between(60, GAME.HEIGHT - 20);
-      const tint = i % 2 === 0 ? color : 0x3fd9ff;
-      parts.push(
-        this.add
-          .rectangle(GAME.WIDTH / 2 + Phaser.Math.Between(-40, 40), y, GAME.WIDTH, h, tint, 0.28)
-          .setScrollFactor(0)
-          .setDepth(DEPTH.effects + 5)
-          .setBlendMode(Phaser.BlendModes.ADD),
-      );
-    }
-    cam.shake(90, 0.003);
-    this.time.delayedCall(110, () => parts.forEach((p) => p.destroy()));
   }
 
   /** Freeze physics for a few ms: makes hits feel heavy. */

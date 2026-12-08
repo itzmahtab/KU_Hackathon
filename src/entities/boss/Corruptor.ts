@@ -402,7 +402,6 @@ export class Corruptor extends Phaser.Physics.Arcade.Sprite implements Trigger {
       // A roar: the arena shakes, the screen tears, and it gets angrier.
       scene.cameras.main.shake(600, 0.02);
       scene.cameras.main.flash(250, 255, 31, 74);
-      scene.glitchTear(0xff1f4a, 8);
       scene.bossPhaseChanged(after, this.hp);
       this.taunt(after);
     }
@@ -424,10 +423,7 @@ export class Corruptor extends Phaser.Physics.Arcade.Sprite implements Trigger {
           i % 2 ? 0xff3a5c : 0x7ef2ff,
           14,
         );
-        if (i % 3 === 0) {
-          sfx.play('boss-hit');
-          scene.glitchTear(0xff1f4a, 5);
-        }
+        if (i % 3 === 0) sfx.play('boss-hit');
       });
     }
     scene.cameras.main.shake(1400, 0.012);
