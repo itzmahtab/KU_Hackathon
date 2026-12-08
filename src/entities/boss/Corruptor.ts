@@ -178,6 +178,21 @@ export class Corruptor extends Phaser.Physics.Arcade.Sprite implements Trigger {
   onPlayer(player: Ball, time: number): void {
     if (this.mode === 'dead' || this.mode === 'intro') return;
     const fromAbove = player.body.velocity.y > 0 && player.body.bottom <= this.body.top + 28;
+    // TITAN Bit smashes it from any side, in any state: massive damage.
+    if (player.isTitan(time)) {
+      if (time < this.hitCooldownUntil) return;
+      this.hitCooldownUntil = time + 650;
+      const away = player.x < this.x ? -1 : 1;
+      player.body.setVelocity(away * 420, -520);
+      this.gameScene.chainBump();
+      this.gameScene.popupAt(
+        this.x,
+        this.y - 60,
+        player.isSlamming() ? 'TITAN SLAM -4' : 'TITAN HIT -3',
+      );
+      this.damage(player.isSlamming() ? 4 : 3, time);
+      return;
+    }
     // Recovering after a hit is harmless too, so the bounce off the core is safe.
     if (this.mode === 'rise') return;
     if (this.mode === 'stunned') {
@@ -185,6 +200,7 @@ export class Corruptor extends Phaser.Physics.Arcade.Sprite implements Trigger {
       if (!fromAbove || time < this.hitCooldownUntil) return;
       this.hitCooldownUntil = time + 500;
       player.bounce(560);
+      this.gameScene.chainBump();
       this.damage(player.isSlamming() ? 2 : 1, time);
       return;
     }

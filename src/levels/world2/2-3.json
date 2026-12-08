@@ -177,6 +177,17 @@
       "y": 25
     },
     {
+      "type": "npc.oracle",
+      "x": 7,
+      "y": 4,
+      "name": "ORACLE",
+      "lines": [
+        "Six floors of cracked memory below us.",
+        "Jump, then press DOWN in the air. Smash through.",
+        "Grab each floor's ring before you go deeper."
+      ]
+    },
+    {
       "type": "ring",
       "x": 16,
       "y": 2,

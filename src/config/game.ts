@@ -40,6 +40,8 @@ export const SCENES = {
   PAUSE: 'Pause',
   RESULT: 'Result',
   ENDING: 'Ending',
+  HELP: 'Help',
+  INTRO: 'Intro',
 } as const;
 
 export const SAVE_KEY = 'decodify.save.v1';

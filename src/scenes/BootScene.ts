@@ -9,6 +9,7 @@ import { PLAYER_SPEC } from '@/content/player';
 import { save } from '@/systems/SaveManager';
 import { sfx } from '@/systems/Sfx';
 import { music } from '@/systems/Music';
+import { introSeen } from '@/scenes/IntroScene';
 
 /**
  * Boot: build the generated art and restore tuning, then move on.
@@ -150,7 +151,7 @@ export class TitleScene extends Phaser.Scene {
     this.tweens.add({ targets: hero, angle: 360, duration: 1800, repeat: -1 });
 
     this.add
-      .text(centerX, 380, 'Press ENTER or tap to play', {
+      .text(centerX, 372, 'Press ENTER or tap to play', {
         fontFamily: GAME.FONT,
         fontSize: '24px',
         fontStyle: 'bold',
@@ -162,9 +163,18 @@ export class TitleScene extends Phaser.Scene {
       .setShadow(0, 3, '#00000066', 6);
 
     this.add
+      .text(centerX, 410, 'H  how to play        I  story', {
+        fontFamily: GAME.MONO,
+        fontSize: '14px',
+        fontStyle: 'bold',
+        color: '#2e4a1e',
+      })
+      .setOrigin(0.5);
+
+    this.add
       .text(
         centerX,
-        444,
+        448,
         '←→/AD roll   SPACE jump   ↓ drop   ESC pause   M sound   N music   L LCD   F frame   ~ tuning',
         {
           fontFamily: GAME.MONO,
@@ -186,11 +196,18 @@ export class TitleScene extends Phaser.Scene {
     this.input.keyboard?.on('keydown-SPACE', () => this.play());
     this.input.once('pointerdown', () => this.play());
     this.input.keyboard?.on('keydown-R', () => this.resetProgress());
+    this.input.keyboard?.on('keydown-H', () =>
+      this.scene.start(SCENES.HELP, { back: SCENES.TITLE }),
+    );
+    this.input.keyboard?.on('keydown-I', () =>
+      this.scene.start(SCENES.INTRO, { next: SCENES.TITLE }),
+    );
   }
 
   private play(): void {
     sfx.play('confirm');
-    this.scene.start(SCENES.LEVEL_SELECT);
+    // The story plays once, the first time.
+    this.scene.start(introSeen() ? SCENES.LEVEL_SELECT : SCENES.INTRO);
   }
 
   private resetProgress(): void {

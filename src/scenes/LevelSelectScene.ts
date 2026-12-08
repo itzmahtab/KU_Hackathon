@@ -75,7 +75,21 @@ export class LevelSelectScene extends Phaser.Scene {
       )
       .setOrigin(0.5);
 
-    const top = 104;
+    // Decoded Log: the words restored so far, in play order.
+    const log = WORLDS.flatMap((world) => world.levels).map((level) => {
+      const word = level.code ?? 'DECODED';
+      return save.bestFor(level.id) ? word : '_'.repeat(word.length);
+    });
+    this.add
+      .text(GAME.WIDTH / 2, 94, `DECODED LOG   ${log.join(' · ')}`, {
+        fontFamily: GAME.MONO,
+        fontSize: '12px',
+        fontStyle: 'bold',
+        color: '#7ef2d0',
+      })
+      .setOrigin(0.5);
+
+    const top = 110;
     WORLDS.forEach((world, worldIndex) => {
       const rowY = top + worldIndex * ROW_H;
       this.add
@@ -94,7 +108,7 @@ export class LevelSelectScene extends Phaser.Scene {
       .text(
         GAME.WIDTH / 2,
         GAME.HEIGHT - 22,
-        '← →  select     ENTER  play     1-9  quick play     U  unlock all     ESC  back',
+        '← →  select    ENTER  play    1-9  quick play    H  how to play    U  unlock all    ESC  back',
         { fontFamily: GAME.MONO, fontSize: '12px', color: '#dbe7ff' },
       )
       .setOrigin(0.5);
@@ -115,6 +129,9 @@ export class LevelSelectScene extends Phaser.Scene {
       this.scene.restart();
     });
     this.input.keyboard?.on('keydown-ESC', () => this.scene.start(SCENES.TITLE));
+    this.input.keyboard?.on('keydown-H', () =>
+      this.scene.start(SCENES.HELP, { back: SCENES.LEVEL_SELECT }),
+    );
     this.input.keyboard?.on('keydown', (event: KeyboardEvent) => {
       const match = /^Digit([1-9])$/.exec(event.code);
       if (!match) return;

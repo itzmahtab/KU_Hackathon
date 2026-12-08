@@ -44,6 +44,17 @@
   ],
   "objects": [
     {
+      "type": "npc.oracle",
+      "x": 1,
+      "y": 15,
+      "name": "ORACLE",
+      "lines": [
+        "The Firewall. Everything you learned, all at once.",
+        "Dash with X: for a moment, nothing can touch you.",
+        "Past this wall is the Core. And The Corruptor."
+      ]
+    },
+    {
       "type": "enemy.walker",
       "x": 8,
       "y": 15

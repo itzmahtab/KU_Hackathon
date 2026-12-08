@@ -46,6 +46,17 @@
   ],
   "objects": [
     {
+      "type": "npc.oracle",
+      "x": 2,
+      "y": 17,
+      "name": "ORACLE",
+      "lines": [
+        "Welcome to the Amber Network. It used to be green.",
+        "Streams carry data upward... if you are big enough.",
+        "Press C to switch between small and normal."
+      ]
+    },
+    {
       "type": "enemy.walker",
       "x": 9,
       "y": 17

@@ -56,8 +56,11 @@ export class PauseScene extends Phaser.Scene {
     new Button(this, cx, 236, 'Quit to level select', { onClick: () => this.quit() }).setDepth(
       DEPTH.overlay,
     );
+    new Button(this, cx + 200, 128, 'Help', { width: 110, onClick: () => this.help() }).setDepth(
+      DEPTH.overlay,
+    );
 
-    this.label(cx, 280, 'ESC / P  resume     R  restart     Q  quit', {
+    this.label(cx, 280, 'ESC / P  resume    R  restart    Q  quit    H  help', {
       fontFamily: GAME.MONO,
       fontSize: '12px',
       color: '#c9d6e8',
@@ -102,6 +105,7 @@ export class PauseScene extends Phaser.Scene {
     this.input.keyboard?.on('keydown-P', () => this.resume());
     this.input.keyboard?.on('keydown-R', () => this.restart());
     this.input.keyboard?.on('keydown-Q', () => this.quit());
+    this.input.keyboard?.on('keydown-H', () => this.help());
     this.events.once('shutdown', () => music.duck(false));
   }
 
@@ -112,6 +116,14 @@ export class PauseScene extends Phaser.Scene {
     style: Phaser.Types.GameObjects.Text.TextStyle,
   ): Phaser.GameObjects.Text {
     return this.add.text(x, y, text, style).setOrigin(0.5).setDepth(DEPTH.overlay);
+  }
+
+  /** Open How to Play on top; closing it comes back here. */
+  private help(): void {
+    if (this.leaving) return;
+    sfx.play('confirm');
+    this.scene.pause();
+    this.scene.launch(SCENES.HELP, { back: SCENES.PAUSE });
   }
 
   private resume(): void {

@@ -41,6 +41,11 @@ async function bootToLevel(page: Page): Promise<void> {
 
   await page.keyboard.press('Enter');
   await page.waitForTimeout(400);
+  // The story intro plays the first time; Esc skips it.
+  if ((await activeScenes(page)).includes('Intro')) {
+    await page.keyboard.press('Escape');
+    await page.waitForTimeout(400);
+  }
   expect(await activeScenes(page)).toContain('LevelSelect');
 
   await page.keyboard.press('Enter');

@@ -118,9 +118,9 @@ export class HudScene extends Phaser.Scene {
     );
 
     const objects = level?.objects ?? [];
-    const hasOracle = objects.some((o) => o.type === 'npc.oracle');
     const hasBoss = objects.some((o) => o.type === 'boss.corruptor');
-    if (hasOracle || hasBoss || (level?.hints?.length ?? 0) > 0) this.setOracle(oracleStatus());
+    // ORACLE can be asked (O) in every level, so the badge is always shown.
+    this.setOracle(oracleStatus());
     if (hasBoss) {
       this.bossBar = this.add.graphics().setDepth(DEPTH.hud);
       this.bossText = this.text(GAME.WIDTH / 2, 70, 'THE CORRUPTOR', '12px', '#ffb4c0', GAME.MONO)
@@ -252,11 +252,11 @@ export class HudScene extends Phaser.Scene {
 
   private setOracle(status: OracleStatus): void {
     const label =
-      status === 'online'
+      (status === 'online'
         ? 'ORACLE ● online'
         : status === 'cached'
           ? 'ORACLE ○ offline (cached lines)'
-          : 'ORACLE ○ offline (built-in lines)';
+          : 'ORACLE ○ offline (built-in lines)') + '   ·   O: ask';
     this.oracleText
       .setText(label)
       .setColor(status === 'online' ? '#7ef2d0' : '#9fb4cc')

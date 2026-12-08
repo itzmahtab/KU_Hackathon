@@ -18,7 +18,12 @@ const BODY = 56;
 const BODY_OFFSET = (BIT_FRAME_SIZE - BODY) / 2;
 
 /** How long each timed power-up lasts, ms. */
-export const POWER_MS: Record<PowerKind, number> = { shield: 0, overclock: 8000, magnet: 10000 };
+export const POWER_MS: Record<PowerKind, number> = {
+  shield: 0,
+  overclock: 8000,
+  magnet: 10000,
+  titan: 9000,
+};
 
 /**
  * Bit: the data ball. A `Player` subclass, so the starter's controller (coyote
@@ -42,6 +47,9 @@ export class Ball extends Player {
 
   shield = false;
   overclockUntil = 0;
+  /** TITAN (boss arena only): giant, unhurtable, huge jumps, massive boss damage. */
+  titanUntil = 0;
+  private titanOn = false;
   magnetUntil = 0;
 
   private skin: Phaser.GameObjects.Image;
@@ -130,6 +138,11 @@ export class Ball extends Player {
     if (kind === 'shield') this.shield = true;
     if (kind === 'overclock') this.overclockUntil = time + POWER_MS.overclock;
     if (kind === 'magnet') this.magnetUntil = time + POWER_MS.magnet;
+    if (kind === 'titan') {
+      this.titanUntil = time + POWER_MS.titan;
+      this.titanOn = true;
+      this.requestSize('big');
+    }
   }
 
   /** Spend the shield instead of taking a hit. */
@@ -141,7 +154,12 @@ export class Ball extends Player {
     return true;
   }
 
+  isTitan(time: number): boolean {
+    return time < this.titanUntil;
+  }
+
   override isInvulnerable(time: number): boolean {
+    if (this.isTitan(time)) return true;
     return super.isInvulnerable(time) || this.isDashing(time);
   }
 
@@ -160,6 +178,11 @@ export class Ball extends Player {
     const body = this.body;
     const dt = Math.min(delta, 40) / 1000;
     this.unstick();
+    if (this.titanOn && !this.isTitan(time)) {
+      // TITAN wore off: shrink back.
+      this.titanOn = false;
+      this.requestSize('normal');
+    }
     if (this.pendingSize) {
       const next = this.pendingSize;
       this.pendingSize = undefined;
@@ -171,8 +194,10 @@ export class Ball extends Player {
     const overclock = time < this.overclockUntil;
     const speedMul =
       (overclock ? 1.3 : 1) * (this.size === 'big' ? 0.85 : this.size === 'small' ? 1.1 : 1);
-    const jumpMul =
-      (overclock ? 1.12 : 1) * (this.size === 'big' ? 0.88 : this.size === 'small' ? 1.04 : 1);
+    // TITAN jumps huge despite its size, so it can reach the hovering boss.
+    const jumpMul = this.isTitan(time)
+      ? 1.5
+      : (overclock ? 1.12 : 1) * (this.size === 'big' ? 0.88 : this.size === 'small' ? 1.04 : 1);
 
     // --- landing ------------------------------------------------------------
     if (onGround && !this.wasOnGround) this.onLand(this.lastVy, time, inStream);
@@ -296,6 +321,7 @@ export class Ball extends Player {
     this.body.setVelocityY(-TUNING.jumpVelocity * 0.92 * (overclock ? 1.12 : 1));
     sfx.play('bounce');
     this.gameScene.burstAt(this.x, this.y + 12, 0x7ef2d0, 6);
+    this.gameScene.chainBump();
     return true;
   }
 
@@ -312,6 +338,7 @@ export class Ball extends Player {
   }
 
   private onLand(vy: number, time: number, inStream: boolean): void {
+    this.gameScene.endChain();
     this.squashUntil = time + 110;
     if (this.slamming) {
       this.slamming = false;
@@ -384,7 +411,12 @@ export class Ball extends Player {
       .setRotation(this.roll)
       .setFrame(this.frame.name)
       .setAlpha(this.alpha);
-    if (this.isTinted) this.skin.setTint(this.tintTopLeft);
+    if (this.isTitan(time)) {
+      // Pulsing red-hot glow, flickering faster as it runs out.
+      const left = this.titanUntil - time;
+      const rate = left < 2000 ? 60 : 160;
+      this.skin.setTint(Math.floor(time / rate) % 2 === 0 ? 0xff5a3a : 0xffb347);
+    } else if (this.isTinted) this.skin.setTint(this.tintTopLeft);
     else if (this.golden) this.skin.setTint(0xffd166);
     else this.skin.clearTint();
 
@@ -392,6 +424,12 @@ export class Ball extends Player {
     g.clear();
     if (this.dead) return;
 
+    if (this.isTitan(time)) {
+      g.lineStyle(4, 0xff3a3a, 0.45 + 0.3 * Math.sin(time / 70));
+      g.strokeCircle(this.x, this.y, radius + 10);
+      g.lineStyle(2, 0xffd166, 0.6);
+      g.strokeCircle(this.x, this.y, radius + 16 + 3 * Math.sin(time / 90));
+    }
     // One orbiting notch per upgrade: Bit visibly grows stronger.
     const count = this.upgrades.size;
     const overclock = time < this.overclockUntil;

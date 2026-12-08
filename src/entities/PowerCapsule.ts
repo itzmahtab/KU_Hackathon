@@ -8,12 +8,13 @@ import type { PowerKind } from '@/types';
 
 export const POWER_LOOK: Record<PowerKind, { tint: number; letter: string; name: string }> = {
   shield: { tint: 0x7ef2ff, letter: 'S', name: 'SHIELD' },
+  titan: { tint: 0xff3a3a, letter: 'T', name: 'TITAN' },
   overclock: { tint: 0xffb347, letter: 'O', name: 'OVERCLOCK' },
   magnet: { tint: 0xd946ef, letter: 'M', name: 'MAGNET' },
 };
 
 export function isPowerKind(value: unknown): value is PowerKind {
-  return value === 'shield' || value === 'overclock' || value === 'magnet';
+  return value === 'shield' || value === 'overclock' || value === 'magnet' || value === 'titan';
 }
 
 /** A Power Capsule: shield (blocks one hit), overclock (8 s), magnet (10 s). */

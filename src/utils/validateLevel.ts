@@ -151,7 +151,7 @@ export function validateLevel(raw: unknown, source = '<level>'): ValidationResul
 
 const KNOWN_THEMES = ['meadow', 'cave', 'dusk', 'lcd', 'amber', 'alert'];
 const SIZES = ['small', 'normal', 'big'];
-const POWERS = ['shield', 'overclock', 'magnet'];
+const POWERS = ['shield', 'overclock', 'magnet', 'titan'];
 
 /**
  * Rules for the Decodify: Corrupted Signal objects. Most of them exist to

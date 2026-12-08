@@ -43,6 +43,17 @@
   ],
   "objects": [
     {
+      "type": "npc.oracle",
+      "x": 5,
+      "y": 14,
+      "name": "ORACLE",
+      "lines": [
+        "Squeeze through, Bit. Data compresses; so can you.",
+        "Green pad: small. White pad: back to normal.",
+        "The Corruptor never checks the tiny tunnels."
+      ]
+    },
+    {
       "type": "pad.size",
       "x": 8,
       "y": 14,

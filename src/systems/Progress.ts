@@ -32,6 +32,11 @@ export function rankFor(timeMs: number, deaths: number, parSeconds = 90): Rank {
   return 'C';
 }
 
+/** Bounce Chain bonus for n actions in one airtime: 2 → 100, 3 → 300, 4 → 600. */
+export function chainBonus(n: number): number {
+  return n < 2 ? 0 : 50 * n * (n - 1);
+}
+
 /**
  * Adaptive hints: how many recent deaths happened near `x`.
  * `radius` is in pixels (6 tiles by default).

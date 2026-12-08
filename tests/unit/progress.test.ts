@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { decodeWord, deathsNear, formatTime, rankFor } from '@/systems/Progress';
+import { chainBonus, decodeWord, deathsNear, formatTime, rankFor } from '@/systems/Progress';
 import { bossPhase } from '@/entities/boss/phase';
 
 describe('Progress rules', () => {
@@ -20,6 +20,10 @@ describe('Progress rules', () => {
     expect(rankFor(80_000, 1, 60)).toBe('A');
     expect(rankFor(200_000, 2, 60)).toBe('B');
     expect(rankFor(10_000, 4, 60)).toBe('C');
+  });
+
+  it('rewards longer Bounce Chains more', () => {
+    expect([1, 2, 3, 4].map(chainBonus)).toEqual([0, 100, 300, 600]);
   });
 
   it('counts deaths near a spot for adaptive hints', () => {

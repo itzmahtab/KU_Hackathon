@@ -8,7 +8,7 @@ import { TEX } from '@/core/textures';
 import { oracleHint } from '@/ai/oracle';
 import { createPlayer } from '@/content/player';
 import { POWER_MS, type Ball } from '@/entities/Ball';
-import { POWER_LOOK } from '@/entities/PowerCapsule';
+import { POWER_LOOK, PowerCapsule } from '@/entities/PowerCapsule';
 import { Ring } from '@/entities/Ring';
 import type { Coin } from '@/entities/Coin';
 import type { CrackedBlock } from '@/entities/CrackedBlock';
@@ -25,7 +25,7 @@ import { allLevelIds, currentUpgrades, upgradeNames } from '@/systems/Abilities'
 import { CHEAT_CODE, gameState } from '@/systems/GameState';
 import { input } from '@/systems/InputManager';
 import { LevelManager } from '@/systems/LevelManager';
-import { decodeWord, deathsNear, rankFor } from '@/systems/Progress';
+import { chainBonus, decodeWord, deathsNear, rankFor } from '@/systems/Progress';
 import { save } from '@/systems/SaveManager';
 import { sfx } from '@/systems/Sfx';
 import { music, type TrackName } from '@/systems/Music';
@@ -91,6 +91,10 @@ export class GameScene extends Phaser.Scene {
   /** Letters typed so far, to catch the cheat code. */
   private typed = '';
   private assistedClear = false;
+  /** Bounce Chain: actions in one airtime (stomps, rings, air jumps, springs). */
+  private chain = 0;
+  private askedAt = -10_000;
+  private hintIndex = 0;
   /** Last-seen platform positions, so we can compute their per-frame motion. */
   private platformPrev = new Map<MovingPlatform, { x: number; y: number }>();
 
@@ -188,6 +192,12 @@ export class GameScene extends Phaser.Scene {
     });
 
     this.lastSafe = { x: spawn.x, y: spawn.y };
+    // Back at a phase 2/3 checkpoint: the TITAN capsule drops again.
+    // (`this.boss` is set by the boss itself during level.build.)
+    const boss = this.boss as Corruptor | undefined;
+    if (!fresh && boss?.alive && boss.phase >= 2) {
+      this.time.delayedCall(2500, () => this.dropTitan());
+    }
     this.bindKeys();
     if (!fresh) this.maybeHint();
     if (gameState.assisted.has(def.id)) this.applyAssist(false);
@@ -361,6 +371,7 @@ export class GameScene extends Phaser.Scene {
 
   private bindKeys(): void {
     this.input.keyboard?.on('keydown', (event: KeyboardEvent) => this.onTyped(event));
+    this.input.keyboard?.on('keydown-O', () => this.askOracle());
     this.input.keyboard?.on('keydown-ESC', () => this.requestPause());
     this.input.keyboard?.on('keydown-P', () => this.requestPause());
     this.input.keyboard?.on('keydown-R', () => {
@@ -393,6 +404,7 @@ export class GameScene extends Phaser.Scene {
     if (stomping) {
       enemy.kill();
       if (!player.isSlamming()) player.bounce();
+      this.chainBump();
       sfx.play('stomp');
       gameState.addScore(enemy.points);
       this.burstAt(enemy.x, enemy.y, 0x9a6cff, 8);
@@ -410,6 +422,7 @@ export class GameScene extends Phaser.Scene {
     if (player.body.velocity.y < -50 || !spring.canTrigger()) return;
     spring.trigger();
     player.springBounce();
+    this.chainBump();
     sfx.play('spring');
     this.burstAt(spring.x, spring.y - 8, 0xff8ba5, 6);
   }
@@ -474,6 +487,7 @@ export class GameScene extends Phaser.Scene {
   /* ------------------------------------------------- decoding + gate */
 
   collectRing(ring: Ring): void {
+    if (!this.player.body.blocked.down) this.chainBump();
     gameState.rings.add(ring.index);
     gameState.addScore(50);
     sfx.play('ring');
@@ -527,7 +541,14 @@ export class GameScene extends Phaser.Scene {
     sfx.play('powerup');
     this.burstAt(x, y, POWER_LOOK[kind].tint, 12);
     bus.emit('powerup:started', { kind, ms: POWER_MS[kind] });
-    bus.emit('toast', { text: `${POWER_LOOK[kind].name}!` });
+    if (kind === 'titan') {
+      sfx.play('slam');
+      this.cameras.main.shake(300, 0.012);
+      this.cameras.main.flash(200, 255, 90, 58);
+      bus.emit('toast', { text: 'TITAN! You are a giant now: smash The Corruptor from any side!' });
+    } else {
+      bus.emit('toast', { text: `${POWER_LOOK[kind].name}!` });
+    }
     if (POWER_MS[kind] > 0) {
       this.time.delayedCall(POWER_MS[kind], () => bus.emit('powerup:ended', { kind }));
     }
@@ -538,13 +559,36 @@ export class GameScene extends Phaser.Scene {
   bossPhaseChanged(phase: number, hp: number): void {
     const start = this.level.tileToWorld(this.levelDef.playerStart.x, this.levelDef.playerStart.y);
     gameState.reachCheckpoint(start.x, start.y, hp);
-    bus.emit('toast', { text: `PHASE ${phase}  ·  checkpoint saved` });
+    bus.emit('toast', { text: `PHASE ${phase}  ·  checkpoint saved  ·  a TITAN capsule dropped!` });
+    this.dropTitan();
     if (phase === 2) {
       // Two drones join the fight.
       const w = this.level.widthPx;
       new Drone(this, w * 0.25, 200, 4, 0, 90);
       new Drone(this, w * 0.75, 200, -4, 0, 90);
     }
+  }
+
+  /**
+   * TITAN capsule: falls into the middle of the boss arena at the start of
+   * phases 2 and 3. Eat it to become a giant that crushes The Corruptor.
+   */
+  dropTitan(): void {
+    if (this.finished || !this.boss?.alive) return;
+    const x = this.level.widthPx / 2;
+    const y = this.level.floorBelow(x, 200) - 28;
+    new PowerCapsule(this, x, y, 'titan').setScale(1.4);
+    // A beam of light shows where it landed.
+    const beam = this.add.rectangle(x, y / 2, 26, y, 0xff5a3a, 0.45).setDepth(DEPTH.effects);
+    this.tweens.add({
+      targets: beam,
+      alpha: 0,
+      scaleX: 3,
+      duration: 700,
+      onComplete: () => beam.destroy(),
+    });
+    this.burstAt(x, y, 0xff5a3a, 16);
+    sfx.play('powerup');
   }
 
   bossDefeated(): void {
@@ -578,6 +622,104 @@ export class GameScene extends Phaser.Scene {
   }
 
   /** Every attempt after the first checks whether a hint would help. */
+  /* ------------------------------------------------------ Bounce Chain */
+
+  /** One more action in this airtime. Shown as "×n" above Bit. */
+  chainBump(): void {
+    this.chain += 1;
+    if (this.chain >= 2) this.popup(`×${this.chain}`, 0xffd166, 16);
+  }
+
+  /** Bit landed: cash in the chain. 2 = +100, 3 = +300, 4 = +600… */
+  endChain(): void {
+    const chain = this.chain;
+    this.chain = 0;
+    if (chain < 2 || this.dying || this.finished) return;
+    const bonus = chainBonus(chain);
+    gameState.addScore(bonus);
+    sfx.play(chain >= 3 ? 'gem' : 'coin');
+    this.popup(`BOUNCE CHAIN ×${chain}  +${bonus}`, 0x7ef2ff, 18);
+  }
+
+  /** Big floating text anywhere (boss hits). */
+  popupAt(x: number, y: number, text: string): void {
+    const label = this.add
+      .text(x, y, text, {
+        fontFamily: GAME.FONT,
+        fontSize: '26px',
+        fontStyle: 'bold',
+        color: '#ff5a3a',
+        stroke: '#14040a',
+        strokeThickness: 6,
+      })
+      .setOrigin(0.5)
+      .setDepth(DEPTH.effects + 2);
+    this.tweens.add({
+      targets: label,
+      y: y - 50,
+      scale: 1.3,
+      alpha: 0,
+      duration: 1100,
+      ease: 'Cubic.easeOut',
+      onComplete: () => label.destroy(),
+    });
+  }
+
+  /** Floating text above Bit. */
+  private popup(text: string, color: number, size: number): void {
+    const label = this.add
+      .text(this.player.x, this.player.y - 40, text, {
+        fontFamily: GAME.MONO,
+        fontSize: `${size}px`,
+        fontStyle: 'bold',
+        color: `#${color.toString(16).padStart(6, '0')}`,
+        stroke: '#0b1220',
+        strokeThickness: 4,
+      })
+      .setOrigin(0.5)
+      .setDepth(DEPTH.effects + 1);
+    this.tweens.add({
+      targets: label,
+      y: label.y - 36,
+      alpha: 0,
+      duration: 900,
+      ease: 'Cubic.easeOut',
+      onComplete: () => label.destroy(),
+    });
+  }
+
+  /* -------------------------------------------------------- Ask ORACLE */
+
+  /** O: ask ORACLE for a hint any time (AI if online, the level's hints if not). */
+  private askOracle(): void {
+    if (this.finished || this.dying) return;
+    const now = this.time.now;
+    if (now - this.askedAt < 5000) return;
+    this.askedAt = now;
+    const def = this.levelDef;
+    const hints = def.hints?.length ? def.hints : ['Take it slow. Watch the pattern, then move.'];
+    const fallback = hints[this.hintIndex % hints.length];
+    this.hintIndex += 1;
+    sfx.play('select');
+    bus.emit('toast', { text: 'ORACLE is thinking...' });
+    const ringsLeft = this.ringTotal - gameState.rings.size;
+    void oracleHint(
+      {
+        levelId: def.id,
+        levelName: def.name,
+        deaths: gameState.deaths,
+        seconds: Math.round(gameState.levelTimeMs / 1000),
+        wordLength: this.code.length,
+        upgrades: upgradeNames(this.player.upgrades),
+      },
+      `Bit asked for help at x=${Math.round(this.player.x / GAME.TILE_SIZE)} tiles with ${ringsLeft} rings left to find.`,
+      fallback,
+    ).then((text) => {
+      if (this.scene.isActive() && this.levelDef === def)
+        bus.emit('toast', { text: `ORACLE: ${text}` });
+    });
+  }
+
   private maybeHint(): void {
     const spots = gameState.deathSpots;
     const last = spots[spots.length - 1];
@@ -615,6 +757,7 @@ export class GameScene extends Phaser.Scene {
     this.dying = true;
 
     this.player.kill();
+    this.chain = 0;
     gameState.addDeath(this.player.x);
     const alive = costLife ? gameState.loseLife() : gameState.lives > 0;
     sfx.play('die');

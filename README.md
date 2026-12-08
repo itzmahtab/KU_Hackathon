@@ -21,6 +21,12 @@ Open the printed URL, press **Enter** on the title, then **Enter** on Level Sele
 
 On Windows PowerShell, use `npm.cmd install` / `npm.cmd run dev` / `npm.cmd run check` if scripts are blocked.
 
+## Help, story and tutorial
+
+- **How to Play** (`H` on the title screen or Level Select, or **Help** in the pause menu): six illustrated pages drawn with the game's own sprites: _How to play_ (goal, rings, gate, checkpoints, ranks), _Controls_, _Abilities_ (what each does and which level unlocks it), _Power-ups_ (capsules, Root Gems, size pads, streams), _Hazards_ (enemies, spikes, cracked blocks, springs, the boss) and _ORACLE & tips_ (AI hints, cheat code, Bounce Chain, ranks, the judges' `U` key).
+- **Story intro**: the first time you press Enter, ORACLE sends a typed "incoming transmission" that sets up the story (replay it with `I` on the title screen).
+- **In-level tutorials**: every level opens with a one-line tip, ORACLE terminals in five levels explain the new mechanic in character, and new abilities are explained on the "UPGRADE UNLOCKED" card.
+
 ## Controls
 
 | Action                                         | Keys                                           |
@@ -38,6 +44,8 @@ On Windows PowerShell, use `npm.cmd install` / `npm.cmd run dev` / `npm.cmd run 
 | Mute / unmute (saved)                          | `M`                                            |
 | LCD mode: green screen + scanlines (saved)     | `L`                                            |
 | Handheld frame on / off (saved)                | `F`                                            |
+| Ask ORACLE for a hint (any level)              | `O`                                            |
+| How to Play (title, Level Select, pause)       | `H`                                            |
 | Live physics tuning panel                      | `~` / `` ` ``                                  |
 | Unlock all levels and abilities (Level Select) | `U`                                            |
 | Quick-play a level (Level Select)              | `1`–`9`                                        |
@@ -63,21 +71,21 @@ Each level has a hidden **Root Gem** (◆), and each needs a different trick to 
 
 Everything below is ours; none of it is the docs' `Bouncer` or `Gem` example.
 
-| Mechanic                                                                                                                        | Level JSON `type`                     | Code                                         |
-| :------------------------------------------------------------------------------------------------------------------------------ | :------------------------------------ | :------------------------------------------- |
-| **Bit, the data ball**: momentum rolling, landing rebound, squash and stretch, three sizes, one orbiting glow notch per ability | (the player)                          | `src/entities/Ball.ts`                       |
-| **Getting stronger level by level**: six abilities, one per level cleared                                                       | level field `"upgrade"`               | `src/systems/Upgrades.ts`                    |
-| **Data Rings + Cipher Gate**: each ring is one letter; the gate opens when the word is decoded                                  | `ring`, `goal` with `"locked": true`  | `src/entities/Ring.ts`, `Goal.ts`            |
-| **Checkpoints**: respawn point that also keeps the rings and coins you had                                                      | `checkpoint`                          | `src/entities/Checkpoint.ts`                 |
-| **Size pads**: compress / restore / decompress Bit                                                                              | `pad.size` (`to`: small, normal, big) | `src/entities/SizePad.ts`                    |
-| **Data streams**: big floats, normal drifts, small sinks                                                                        | `zone.stream` (`w`, `h` in tiles)     | `src/entities/Stream.ts`                     |
-| **Cracked blocks**: break under a Ground Slam (or big Bit landing hard)                                                         | `block.cracked`                       | `src/entities/CrackedBlock.ts`               |
-| **Glitch blocks**: blink out of existence in boss phase 3                                                                       | `block.glitch`                        | `src/entities/GlitchBlock.ts`                |
-| **Security drone**: flying enemy on a path                                                                                      | `enemy.drone`                         | `src/entities/enemies/Drone.ts`              |
-| **Root Gems**: hidden, saved at once; 3 = +1 boss heart, 5 = ORACLE boss tip, 7 = golden Bit + true ending                      | `gem.root`                            | `src/entities/RootGem.ts`                    |
-| **Power Capsules**: Shield (blocks one hit), Overclock (8 s faster and higher), Magnet (10 s, pulls coins and rings)            | `powerup` (`kind`)                    | `src/entities/PowerCapsule.ts`               |
-| **ORACLE**: AI terminal NPC with offline lines                                                                                  | `npc.oracle`                          | `src/entities/Oracle.ts`, `src/ai/oracle.ts` |
-| **The Corruptor**: 3-phase boss (bombs, crash + exposed core, shockwaves, drones, glitching floor), checkpoint per phase        | `boss.corruptor` (`hp`)               | `src/entities/boss/`                         |
+| Mechanic                                                                                                                                                                              | Level JSON `type`                     | Code                                         |
+| :------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | :------------------------------------ | :------------------------------------------- |
+| **Bit, the data ball**: momentum rolling, landing rebound, squash and stretch, three sizes, one orbiting glow notch per ability                                                       | (the player)                          | `src/entities/Ball.ts`                       |
+| **Getting stronger level by level**: six abilities, one per level cleared                                                                                                             | level field `"upgrade"`               | `src/systems/Upgrades.ts`                    |
+| **Data Rings + Cipher Gate**: each ring is one letter; the gate opens when the word is decoded                                                                                        | `ring`, `goal` with `"locked": true`  | `src/entities/Ring.ts`, `Goal.ts`            |
+| **Checkpoints**: respawn point that also keeps the rings and coins you had                                                                                                            | `checkpoint`                          | `src/entities/Checkpoint.ts`                 |
+| **Size pads**: compress / restore / decompress Bit                                                                                                                                    | `pad.size` (`to`: small, normal, big) | `src/entities/SizePad.ts`                    |
+| **Data streams**: big floats, normal drifts, small sinks                                                                                                                              | `zone.stream` (`w`, `h` in tiles)     | `src/entities/Stream.ts`                     |
+| **Cracked blocks**: break under a Ground Slam (or big Bit landing hard)                                                                                                               | `block.cracked`                       | `src/entities/CrackedBlock.ts`               |
+| **Glitch blocks**: blink out of existence in boss phase 3                                                                                                                             | `block.glitch`                        | `src/entities/GlitchBlock.ts`                |
+| **Security drone**: flying enemy on a path                                                                                                                                            | `enemy.drone`                         | `src/entities/enemies/Drone.ts`              |
+| **Root Gems**: hidden, saved at once; 3 = +1 boss heart, 5 = ORACLE boss tip, 7 = golden Bit + true ending                                                                            | `gem.root`                            | `src/entities/RootGem.ts`                    |
+| **Power Capsules**: Shield (blocks one hit), Overclock (8 s faster and higher), Magnet (10 s, pulls coins and rings), TITAN (boss fight only: giant, unhurtable, massive boss damage) | `powerup` (`kind`)                    | `src/entities/PowerCapsule.ts`               |
+| **ORACLE**: AI terminal NPC with offline lines                                                                                                                                        | `npc.oracle`                          | `src/entities/Oracle.ts`, `src/ai/oracle.ts` |
+| **The Corruptor**: 3-phase boss (bombs, crash + exposed core, shockwaves, drones, glitching floor), checkpoint per phase                                                              | `boss.corruptor` (`hp`)               | `src/entities/boss/`                         |
 
 Level authors are protected by the validator: `npm run validate` rejects a ring whose letter is not in the code word, a missing ring, a locked gate with nothing to unlock it (softlock), and bad pad / power-up / upgrade values. All object types are documented in [docs/LEVEL_FORMAT.md](docs/LEVEL_FORMAT.md).
 
@@ -91,6 +99,9 @@ Level authors are protected by the validator: `npm run validate` rejects a ring 
 - **Pause menu**: an opaque panel drawn above the HUD, with your abilities, sound/music state and the cheat code once unlocked.
 - **HUD**: code word that flashes as letters decode, level timer, death counter, hearts (3 or 4), active power-up bar, boss health bar with phases, ORACLE online/offline badge.
 - **Result screen**: time, coins, deaths, an **S/A/B/C rank**, best time and rank, and an **"UPGRADE UNLOCKED"** card.
+- **TITAN power (final boss)**: when The Corruptor reaches phase 2 and again in phase 3, a red TITAN capsule beams down into the arena. Eating it turns Bit into a giant, red-hot ball for 9 s: it cannot be hurt, jumps huge, and ramming the boss from any side does massive damage (3 HP, or 4 with a Ground Slam). It drops again if you restart from a phase checkpoint.
+- **Bounce Chain**: stomps, Data Rings, double bounces, springs and boss hits in one airtime build a chain (`×2`, `×3`… pops above Bit); landing cashes it in for 100, 300, 600… points.
+- **Decoded Log** on Level Select lists every word you have restored so far.
 - **Juice**: hitstop on stomps and boss hits, landing dust, dash afterimages, screen shake and flashes, a glitching title logo.
 - **Level Select** shows all three worlds, each level's best time, rank and gem, your gem total and your abilities.
 - **Ending scene** with stats and credits, plus a golden true ending for all 7 gems.
@@ -123,9 +134,12 @@ The brief called the starter "buggy, bad UX". We found and fixed:
 
 ORACLE uses `askLines` from `src/ai/client.ts` (any OpenAI-compatible `/v1` endpoint, e.g. FreeLLMAPI) in three ways:
 
-1. **The ORACLE terminal** in 1-1 greets Bit with lines that react to deaths, time and abilities.
+1. **ORACLE terminals** in five levels greet Bit with lines that react to deaths, time and abilities.
 2. **Adaptive hints**: after 3 deaths in the same area (within 6 tiles), ORACLE gives a hint for that spot.
 3. **Boss taunts**: The Corruptor taunts Bit at the start of each phase.
+4. **Ask ORACLE (`O`)** in any level for a hint about where you are and how many rings are left. The HUD badge (`ORACLE ○ offline · O: ask`) makes the feature visible within seconds.
+
+**In one sentence:** the model only decides _what ORACLE and The Corruptor say_ (short lines, hints and taunts); the game guarantees that every level, gate, ability and the boss work identically with no model at all.
 
 **Offline behaviour (judges run without keys):**
 
@@ -171,3 +185,7 @@ All art (Bit, tiles, rings, gate, drones, the boss, backgrounds) is drawn at run
 ## Deploying
 
 `vite.config.ts` sets `base: './'`, so `dist/` works on any static host. `vercel.json` builds with `npm run build` and serves `dist/`. The hosted build runs ORACLE in offline mode (no keys are ever shipped).
+
+## What we would add next
+
+A level editor inside the game, so players can build a sector, pick its code word and share it as a short code; ORACLE would then generate (and `validateLevel`-check) bonus sectors from those shared designs.

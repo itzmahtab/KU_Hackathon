@@ -6,6 +6,8 @@ import { GAME } from '@/config/game';
 import { TUNING } from '@/config/physics';
 import { BootScene, PreloadScene, TitleScene } from '@/scenes/BootScene';
 import { EndingScene } from '@/scenes/EndingScene';
+import { HelpScene } from '@/scenes/HelpScene';
+import { IntroScene } from '@/scenes/IntroScene';
 import { GameScene } from '@/scenes/GameScene';
 import { HudScene } from '@/scenes/HudScene';
 import { LevelSelectScene } from '@/scenes/LevelSelectScene';
@@ -54,6 +56,8 @@ const config: Phaser.Types.Core.GameConfig = {
     PauseScene,
     ResultScene,
     EndingScene,
+    HelpScene,
+    IntroScene,
   ],
 };
 
