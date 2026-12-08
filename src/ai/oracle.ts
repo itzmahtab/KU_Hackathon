@@ -93,13 +93,16 @@ export function startStatusWatch(): void {
 }
 
 /**
- * Is an AI endpoint configured at all? In a production build there is no
- * dev proxy, so without an explicit `VITE_AI_BASE_URL` we stay offline and
- * make no network request.
+ * Is an AI endpoint configured at all? Dev builds use the Vite proxy; an
+ * explicit `VITE_AI_BASE_URL` counts too; and builds made on Vercel have the
+ * `api/llm.ts` proxy behind the same `/llm/v1` path (`__AI_PROXY__`, set in
+ * vite.config.ts). Anywhere else a production build stays offline and makes
+ * no network request.
  */
 export function aiConfigured(): boolean {
   const env = import.meta.env ?? {};
   if (typeof env.VITE_AI_BASE_URL === 'string' && env.VITE_AI_BASE_URL.length > 0) return true;
+  if (typeof __AI_PROXY__ !== 'undefined' && __AI_PROXY__) return true;
   return env.DEV === true;
 }
 

@@ -6,7 +6,7 @@ A virus called **The Corruptor** has scrambled the network. You play **Bit**, a 
 
 **Team:** mahi · emon · tareq
 
-**Play online:** _see the live URL in the submission form (Vercel)_
+**Play online:** https://decodify-nu.vercel.app
 
 ## Quick start
 
@@ -24,7 +24,7 @@ On Windows PowerShell, use `npm.cmd install` / `npm.cmd run dev` / `npm.cmd run 
 ## Help, story and tutorial
 
 - **How to Play** (`H` on the title screen or Level Select, or **Help** in the pause menu): six illustrated pages drawn with the game's own sprites: _How to play_ (goal, rings, gate, checkpoints, ranks), _Controls_, _Abilities_ (what each does and which level unlocks it), _Power-ups_ (capsules, Root Gems, size pads, streams), _Hazards_ (enemies, spikes, cracked blocks, springs, the boss) and _ORACLE & tips_ (AI hints, cheat code, Bounce Chain, ranks, the judges' `U` key).
-- **Story intro**: the first time you press Enter, ORACLE sends a typed "incoming transmission" that sets up the story (replay it with `I` on the title screen).
+- **Story intro**: press `I` on the title screen and ORACLE sends a typed "incoming transmission" that sets up the story. It is opt-in so that **Enter, Enter** always goes Title → Level Select → Level 1.
 - **In-level tutorials**: every level opens with a one-line tip, ORACLE terminals in five levels explain the new mechanic in character, and new abilities are explained on the "UPGRADE UNLOCKED" card.
 
 ## Controls
@@ -32,7 +32,7 @@ On Windows PowerShell, use `npm.cmd install` / `npm.cmd run dev` / `npm.cmd run 
 | Action                                         | Keys                                           |
 | :--------------------------------------------- | :--------------------------------------------- |
 | Roll left / right                              | `←` `→` or `A` `D`                             |
-| Jump (and confirm in menus)                    | `Space`, `W`, `Z`, `↑`                         |
+| Jump (and confirm on Title and Level Select)   | `Space`, `W`, `Z`, `↑`                         |
 | Drop through a one-way platform                | hold `↓` or `S` on it                          |
 | **Charged Bounce** (after 1-1)                 | hold `↓` on solid ground, then jump            |
 | **Shift Size** (after 1-2)                     | `C`: small ↔ normal (from big: back to normal) |
@@ -163,7 +163,21 @@ ORACLE uses `askLines` and `askJson` from `src/ai/client.ts` (any OpenAI-compati
 5. Play: the HUD badge shows `ORACLE ● online`; ORACLE terminals, `O` hints, adaptive hints and boss taunts come from the model.
 6. Offline proof for the video: stop FreeLLMAPI and keep playing. Requests fail quietly, the badge shows `○ offline (cached lines)` and everything still works.
 
-The `/llm` proxy only exists in `npm run dev`. The hosted Vercel build has no proxy and no key, so it always runs ORACLE offline. Keep the key in `FREELLMAPI_KEY`, not in a `VITE_` variable: `VITE_` values are baked into the public bundle by `npm run build`.
+### AI on the hosted Vercel build
+
+The same `/llm/v1` path works on Vercel through a small serverless proxy, `api/llm.ts` (`vercel.json` rewrites `/llm/v1/*` to it). The key stays on the server: it is a Vercel environment variable, never part of the browser bundle or the repo.
+
+1. In the Vercel dashboard: **Project → Settings → Environment Variables**, add:
+   - `AI_BASE_URL`: any OpenAI-compatible `/v1` URL, e.g. `https://openrouter.ai/api/v1` (FreeLLMAPI on `localhost` is not reachable from Vercel; it must be a public URL)
+   - `AI_API_KEY`: your provider key
+   - `AI_MODEL`: the model id to use (the proxy always forces this model)
+2. Redeploy. The game checks `/llm/v1/models` at start-up and every 15 s; the badge turns `ONLINE` when the proxy has a key and the provider answers, otherwise ORACLE stays offline exactly as before.
+
+The proxy only allows `status`, `models` and `chat/completions`, forces the model, caps prompts (6 messages, 8,000 characters) and replies (500 tokens), refuses calls from other sites, rate-limits each IP, and returns only the reply text. Without the variables the game makes one status request, gets `enabled: false`, and plays offline. Builds made anywhere other than Vercel (GitHub Pages, Netlify, `npm run preview`) skip that request entirely; set `AI_PROXY=1` at build time to force it for another host that serves the same proxy.
+
+Never put the key in a `VITE_` variable: those are baked into the public bundle. Do not run `npm run build` for deployment on a machine that has a real key in `.env.local`.
+
+For local dev, keep the key in `FREELLMAPI_KEY` (no `VITE_` prefix): the dev server adds it to `/llm` requests itself.
 
 ## Asset credits
 
@@ -180,11 +194,12 @@ All art (Bit, tiles, rings, gate, drones, the boss, backgrounds) is drawn at run
 | `src/systems/GameState.ts`                | Attempts, checkpoints, rings, timer, deaths                                                       |
 | `src/systems/Sfx.ts`                      | Synth sound effects + mute                                                                        |
 | `src/ai/oracle.ts`                        | ORACLE: prompts, cache, fallbacks, sanitising                                                     |
+| `api/llm.ts`                              | Vercel serverless AI proxy: keeps the key server-side, caps and filters requests                  |
 | `src/ai/sector.ts`                        | Generated Sectors: plan schema, AI request + retry, seeded fallback, segment assembler            |
 | `src/ui/Display.ts`, `index.html`         | Handheld frame and LCD mode                                                                       |
 | `src/scenes/`                             | HUD, Result (rank + upgrade card), Level Select (grid), Ending                                    |
 | `src/levels/world1–3/`                    | The seven levels                                                                                  |
-| `tests/unit/`                             | 67 unit tests (upgrades, ranks, decoding, validator rules, save, ORACLE fallback, sectors, sound) |
+| `tests/unit/`                             | 72 unit tests (upgrades, ranks, decoding, validator rules, save, ORACLE fallback, sectors, sound) |
 
 ## Scripts and submission check
 
@@ -199,7 +214,7 @@ All art (Bit, tiles, rings, gate, drones, the boss, backgrounds) is drawn at run
 
 ## Deploying
 
-`vite.config.ts` sets `base: './'`, so `dist/` works on any static host. `vercel.json` builds with `npm run build` and serves `dist/`. The hosted build runs ORACLE in offline mode (no keys are ever shipped).
+`vite.config.ts` sets `base: './'`, so `dist/` works on any static host. `vercel.json` builds with `npm run build`, serves `dist/`, and routes `/llm/v1/*` to the `api/llm.ts` AI proxy. ORACLE is online on Vercel once the `AI_*` environment variables are set (see above), and offline otherwise; no key is ever shipped to the browser.
 
 ## What we would add next
 

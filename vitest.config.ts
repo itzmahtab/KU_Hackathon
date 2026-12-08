@@ -7,6 +7,7 @@ export default defineConfig({
       '@': fileURLToPath(new URL('./src', import.meta.url)),
     },
   },
+  define: { __AI_PROXY__: 'false' },
   test: {
     environment: 'node',
     include: ['tests/unit/**/*.test.ts'],
