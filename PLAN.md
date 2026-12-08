@@ -20,6 +20,49 @@ It's our own take on classic bouncing-ball games: the mechanics are common to th
 
 ---
 
+## 1a. Rulebook compliance (checked against the Decodify Problem Statement PDF)
+
+Each rule from the PDF and how this plan meets it. **If a feature would break one of these, the rule wins.**
+
+### Core requirements R1–R7
+
+| Rule | Requirement | How we meet it |
+|---|---|---|
+| R1 | Keep **Decodify** on the Title screen, browser tab, `README.md` and `package.json`. | `npm run check` tests this exactly. Keep all of these:<br>• `DECODIFY` written in `src/scenes/BootScene.ts`; don't move the Title scene to another file without that text<br>• "Decodify" in the `index.html` `<title>`; the handheld frame must not remove it<br>• "decodify" in the `package.json` `name`<br>• "Decodify" in the README's **first heading**<br>The subtitle "Corrupted Signal" is only an addition. |
+| R2 | Boots and plays from Level 1 through every new stage with **zero crashes**. | No-softlock rules (section 9), boss safeguards (section 6), and a full playthrough in a fresh tab before submitting. |
+| R3 | At least **2 new levels**. | 5 new levels (2-1 → 2-4 + boss 3-1), plus 1-1/1-2 reworked. |
+| R4 | At least **1 custom entity, hazard or mechanic**. | Ball hero, rings + locked gate, size pads, streams, cracked blocks, drone, boss, Root Gems, Power Capsules. **None are copies of the docs' `Bouncer` or `Gem` examples**, which would only earn the minimum. |
+| R5 | Polish: feel, sound, visuals, HUD, flow. | Bug fixes B1–B13, sound, LCD themes, HUD, Result/upgrade cards, juice. |
+| R6 | README lists added levels, custom mechanics, new controls, asset credits and offline AI behaviour. | README sections owned by tareq; everyone writes their part (section 14 checklist). |
+| R7 | A clean repo passing `npm run check`, plus a **2–5 minute** video covering gameplay **and** key code changes. | Check before every merge; video plan in section 13 (4:30). |
+
+### Rules: Allowed vs Not Allowed
+
+| Rule | How we meet it |
+|---|---|
+| ❌ Renaming the game, or removing the **`U` judge shortcut** on Level Select | The `U` → `SaveManager.unlockAll(...)` handler in `src/scenes/LevelSelectScene.ts` stays **unchanged**. mahi's Level Select redesign must keep it. Upgrades come from unlocked levels, so `U` gives judges every upgrade too (section 4). |
+| ❌ Hardcoding API keys in `src/`, or committing `.env.local` / `node_modules` | Keys only in `.env.local`, which `.gitignore` already covers. `npm run check` scans `src/` for `sk-…`, `gsk_…` and `AIza…`: **never put example keys in `src/`, not even fake ones.** |
+| ❌ A game that crashes, hangs or softlocks when the AI server is offline | Offline is the **default** experience. The AI only replaces lines that already exist (section 11, ORACLE). Nothing waits on the model. |
+| ❌ Copying another team's work, or submitting unchanged starter levels as new work | 5 brand-new levels; 1-1/1-2 are reworked, not counted as new. |
+| ✅ AI coding assistants; changing any starter module; self-made or free assets with credit | Everything is drawn and synthesised in code. README credits: "all art and sound generated in code by the team". Any external asset must be listed with its licence. |
+| Originality (25%) | Our own concept and art. Bouncing-ball games are a genre; we do **not** copy any existing game's name, red-ball look, characters or level layouts. |
+
+### Workflow and AI rules from the PDF
+
+| Rule | How we meet it |
+|---|---|
+| Hour 1: play the starter, read the guides, press `~`, make a first small change | First 15 minutes of the timeline + tareq's bug-fix merge at 0:45. |
+| Focus on 2–3 tracks rather than rewriting the engine | **Main tracks: A (levels) + B (mechanics), plus E (AI bonus).** C/D work (sound, HUD, screens) stays small and supports those. Bit is a `Player` **subclass**, not an engine rewrite. |
+| `npm run validate` after each level edit; keep `npm run check` passing at every milestone | Before every merge (section 12). We also **extend `validateLevel()`**: ring count = `code` length, letters match, a `locked` gate needs rings, `pad.size`/`powerup` values are valid. Each rule gets a unit test. |
+| Feature freeze 45 minutes early | Freeze at **4:15**; the last 45 minutes are for the video, README and `npm run check`. |
+| Keep the `~` live tuning panel working | Bit reads `TUNING` every frame. New knobs (bounce rebound, charge power, dash speed) are added to `TUNING_META` so they show up in the panel. |
+| Default controls (rulebook section 7) keep working | Arrows/A/D move, Space/Z/W/↑ jump, ↓/S drop through (now actually implemented, B13), Enter, R, Esc/P then Q, `~`, U. New keys don't clash: **C** size, **X/Shift** dash, **↓ in air** slam, **M** mute, **L** LCD. All listed in the README. |
+| AI uses `src/ai/client.ts` (`ask` / `askJson` / `askLines`, 25 s timeout) over FreeLLMAPI or any OpenAI-compatible `/v1` | ORACLE uses `askLines`; config only through `.env.local` (`VITE_AI_BASE_URL`, `VITE_AI_MODEL`, …). |
+| Mandatory offline fallback: timeouts and network errors fall back to cached or static content | Fallback `lines[]`/`hints[]` in level JSON, a fixed taunt list for the boss, and the HUD badge shows "offline (cached)". Demonstrated in the video. |
+| Deliverables: repo, `npm run check`, README, video; optional live URL | Section 14 checklist. A live static build has no AI proxy, so it runs in offline mode, which is fine. |
+
+---
+
 ## 2. Scope at a glance
 
 | Rule | What we ship | Owner |
@@ -63,9 +106,9 @@ Each completed level unlocks one **permanent** ability. The Result screen shows 
 | 2-4 | **Armour**: +1 max heart (3 → 4) | none | boss fight |
 
 **Rules:**
-- Upgrades come from a **pure function**: `upgradesFor(completedLevelIds)` in `src/systems/Upgrades.ts`. It's easy to unit-test.
-- **The judges' `U` key must grant every upgrade**, so they can jump straight to the boss with the full kit. So `U` marks every level as completed for upgrade purposes. Test this.
-- The save format changes, so bump `SaveData.version` to 2 and extend `migrate()` so old saves still load. Unit-test the migration.
+- Upgrades come from a **pure function**: `upgradesFor(unlockedLevelIds)` in `src/systems/Upgrades.ts`. A level's upgrade counts as earned when **the level after it is unlocked**, which only happens by clearing that level. It's easy to unit-test.
+- **The judges' `U` shortcut stays exactly as it is.** The rulebook says pressing `U` on Level Select calls `SaveManager.unlockAll(...)`, and removing it is not allowed. Because upgrades come from unlocked levels, `U` automatically grants every upgrade too, with no change to `LevelSelectScene`'s `U` handler. Add a unit test: "`unlockAll` → every upgrade".
+- **No save format change.** The new data (gem found, best time) goes into *optional* fields on `BestEntry`, which `migrate()` already keeps. `version` stays 1, so old saves can't break. Unit-test that an old save still loads.
 
 ---
 
@@ -120,7 +163,11 @@ The boss level and arena are built by **mahi**; the `boss.corruptor` entity by *
 - **Fair:**
   - 1 s warning flash before every attack.
   - A checkpoint at the start of each phase.
-  - No upgrade other than Slam and Dash is strictly required.
+  - Slam and Dash make it easier, but the fight can be won with bounces alone.
+- **No softlocks:**
+  - If the boss leaves the arena or gets stuck for more than 3 s, it resets to the centre.
+  - The core is always reachable with a normal or charged bounce, so Slam is helpful but **not required**.
+  - Dying restarts at the current phase's checkpoint.
 - **Must-have version:** a single phase with HP 5 works end to end. Phases 2–3 are added after that.
 
 ---
@@ -202,7 +249,7 @@ If audio is muted or not available, it does nothing.
 
 | Level | Name | Theme | Teaches / tests | Code word | Grants | Secret gem needs |
 |---|---|---|---|---|---|---|
-| 1-1 (rework) | First Bounce | `lcd` | Rolling, bouncing, rings, locked gate | `HI` | Charged Bounce | a charged jump to a high ledge |
+| 1-1 (rework) | First Bounce | `lcd` | Rolling, bouncing, rings, locked gate | `HI` | Charged Bounce | a hidden spring behind a fake wall (no upgrade needed: you have none yet) |
 | 1-2 (rework) | Squeeze | `lcd` | Size pads, 1-tile tunnels, checkpoints | `GO` | Shift Size | small-only tunnel |
 | 2-1 | Data Stream | `amber` | Streams: float big, sink small | `BOOT` | Double Bounce | top of a stream as big |
 | 2-2 | Overclock | `amber` | Double bounce over long gaps, drones, power capsules | `FLIP` | Ground Slam | double bounce over a spike pit |
@@ -213,6 +260,11 @@ If audio is muted or not available, it does nothing.
 - **Difficulty:** each level is a little harder than the last and uses the newest ability. Test every level with only the upgrades you'd have at that point.
 - **Level Select fix (bug B4):** 3 worlds, 7 levels, so use a grid or one page per world with ↑/↓ to switch, showing the gem count.
 - **During development:** use `"_sandbox.json"`, which the validator skips. Copy it to a numbered level when it's ready.
+- **No softlocks (rule R2).** A level must never become impossible:
+  - Every ring must be reachable with the upgrades you have **at that point**.
+  - Gems may need a later upgrade (a reason to replay), but rings and the gate never do.
+  - Cracked blocks on the main path need a backup route.
+  - Size pads that make you big are placed so you can always become normal again.
 
 ---
 
@@ -233,6 +285,7 @@ The brief says the starter is "buggy, bad UX". These are what we found by readin
 | B9 | The Title says "a platformer starter kit" and "Workshop build 0.1". | `src/scenes/BootScene.ts:102,143` | Use our subtitle and version. |
 | B10 | No sound, no mute. | none | `Sfx.ts` + `M` key to mute (saved between sessions). |
 | B11 | Enemies that fall off the map are never removed. | `src/entities/Enemy.ts` | Remove them once they're below the level. |
+| B13 | **↓ / S does nothing.** The controls guide says ↓/S is "duck / drop-through on one-way platforms", but `input.down` is never read anywhere. | `src/entities/Player.ts` | Implement drop-through on one-way platforms (on the ground). ↓ in the air becomes Slam once it's unlocked. |
 | B12 | *(check in playtest)* Riding a moving platform relies on `body.blocked.down`. Make sure the ball doesn't slide off. | `GameScene.carryRiders` | Fall back to `touching.down` if needed. |
 
 ---
@@ -287,7 +340,7 @@ Priorities:
   - Bug fixes B1–B3 and B5–B11, merged to `main` first.
   - `Sfx.ts` bleep synth + M to mute.
 - **P0**
-  - `Upgrades.ts` (`upgradesFor()`, the `U` key grants everything, save v2 migration, unit tests).
+  - `Upgrades.ts` (`upgradesFor(unlockedIds)`; the `U` key's `unlockAll` gives everything without touching its handler; optional `BestEntry` fields; unit tests).
   - The "UPGRADE UNLOCKED" card on the Result screen.
 - **P0**
   - **HUD:** the code word display, timer, death counter, hearts (3 or 4), the active power-up bar, the boss HP bar (driven by `boss:hp`).
@@ -351,15 +404,16 @@ git push origin <your-branch>
 
 ---
 
-## 13. Demo video plan (3–4 minutes)
+## 13. Demo video plan (4:30, never over 5:00)
 
-| Time | Content | Who |
-|---|---|---|
-| 0:00–0:15 | Handheld-frame title, the "Corrupted Signal" pitch, LCD ↔ Colour toggle | tareq |
-| 0:15–1:45 | Bit getting stronger: a short clip from each level showing its new ability, a hidden gem, a power capsule, then the **boss fight** | mahi |
-| 1:45–2:40 | Code tour: Bit as a `Player` subclass, `upgradesFor()` + tests, the level JSON contract, the bug-fix list, `npm run check` passing | emon |
-| 2:40–3:25 | ORACLE online, then **stop the AI server** and show the game still runs with cached lines, hints and taunts | tareq |
-| 3:25–3:45 | Recap of what's original. Mention that `U` on Level Select unlocks every level and upgrade. | tareq |
+Follows the rulebook's recommended structure: 40% gameplay, 30% architecture, 20% AI proof, 10% closing. It needs a clear voiceover **or** captions.
+
+| Time | Section | Content | Who |
+|---|---|---|---|
+| 0:00–1:50 | **Live gameplay (40%)** | Handheld-frame title and LCD ↔ Colour toggle. Bit getting stronger: a short clip from each level showing its new ability, a hidden gem, a power capsule, then the **boss fight**. | mahi |
+| 1:50–3:10 | **Technical architecture (30%)** | Bit as a `Player` subclass, `upgradesFor()` + tests, the level JSON contract and validator rules, new entities in the registry, the bug-fix list, `npm run check` passing | emon |
+| 3:10–4:05 | **AI and offline proof (20%)** | ORACLE online, then **stop the AI server** and show the game still runs with cached lines, hints and taunts | tareq |
+| 4:05–4:30 | **Closing (10%)** | What's original; things judges should check: `U` unlocks every level and upgrade, the boss, the gems | tareq |
 
 ---
 
@@ -369,7 +423,9 @@ git push origin <your-branch>
 - [ ] `npm run check` exits with 0.
 - [ ] Fresh browser tab: 1-1 → boss → ending, all playable, with R (restart), Esc/P (pause) and checkpoints tested.
 - [ ] `U` on Level Select unlocks every level **and every upgrade**; the boss can be beaten straight away.
-- [ ] Old save data (version 1) still loads without errors.
+- [ ] An old save from the plain starter still loads without errors.
+- [ ] `~` tuning panel still opens during gameplay and changes Bit's movement.
+- [ ] ↓/S drops through one-way platforms; every default control from the rulebook still works.
 - [ ] No keys in `src/`; `.env.local` and `node_modules` not committed.
 - [ ] AI server off: the game plays with no errors; the ORACLE and boss taunts use their offline lines.
 - [ ] README: levels, mechanics, upgrades table, gems and power-ups, controls (C, X/Shift, ↓ slam, M mute, L LCD), credits ("all art and sound generated in code"), offline AI behaviour, bug fixes.
