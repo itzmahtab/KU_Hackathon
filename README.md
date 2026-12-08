@@ -152,13 +152,14 @@ ORACLE uses `askLines` from `src/ai/client.ts` (any OpenAI-compatible `/v1` endp
 
 ### Turning on the AI with FreeLLMAPI (local demo)
 
-1. Start FreeLLMAPI on your machine (it serves `http://localhost:3001`) and create a unified API key in its dashboard.
+1. Start FreeLLMAPI on your machine (API on `http://localhost:3001`), add at least one provider key on its **Keys** page, and copy the unified key (`freellmapi-…`) from the top of that page.
 2. In the project folder, copy the template: `cp .env.example .env.local` (Windows: `copy .env.example .env.local`). `.env.local` is git-ignored: never commit it.
-3. Edit `.env.local` and paste your key after `VITE_AI_API_KEY=`. Leave `VITE_AI_BASE_URL=/llm/v1`, `VITE_AI_MODEL=auto` and `FREELLMAPI_URL=http://localhost:3001` as they are.
-4. Run `npm run dev` (restart it if it was running) and play. The HUD badge turns to `ORACLE ● online`; ORACLE terminals, `O` hints, adaptive hints and boss taunts now come from the model.
-5. Offline proof for the video: stop FreeLLMAPI and keep playing. Requests fail quietly, the badge shows `○ offline (cached lines)` and everything still works.
+3. Paste your key after `FREELLMAPI_KEY=` (no quotes needed). This variable has no `VITE_` prefix, so the key stays inside the dev server and is never sent to the browser.
+4. Run `npm run dev`. The terminal prints one line about ORACLE: `connected … ORACLE is online`, `answered 401 … the key was rejected` (copy the key again), or `cannot reach … Is FreeLLMAPI running?`.
+5. Play: the HUD badge shows `ORACLE ● online`; ORACLE terminals, `O` hints, adaptive hints and boss taunts come from the model.
+6. Offline proof for the video: stop FreeLLMAPI and keep playing. Requests fail quietly, the badge shows `○ offline (cached lines)` and everything still works.
 
-The `/llm` proxy only exists in `npm run dev`. The hosted Vercel build has no proxy and no key, so it always runs ORACLE offline. Do not run `npm run build` for deployment on a machine that has a real key in `.env.local`: `VITE_` variables are baked into the public bundle.
+The `/llm` proxy only exists in `npm run dev`. The hosted Vercel build has no proxy and no key, so it always runs ORACLE offline. Keep the key in `FREELLMAPI_KEY`, not in a `VITE_` variable: `VITE_` values are baked into the public bundle by `npm run build`.
 
 ## Asset credits
 
