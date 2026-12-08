@@ -178,7 +178,7 @@ All art (Bit, tiles, rings, gate, drones, the boss, backgrounds) is drawn at run
 | `src/ui/Display.ts`, `index.html`         | Handheld frame and LCD mode                                                                        |
 | `src/scenes/`                             | HUD, Result (rank + upgrade card), Level Select (grid), Ending                                     |
 | `src/levels/world1–3/`                    | The seven levels                                                                                   |
-| `tests/unit/`                             | 60 unit tests (upgrades, ranks, decoding, validator rules, save, ORACLE fallback, sound, attempts) |
+| `tests/unit/`                             | 61 unit tests (upgrades, ranks, decoding, validator rules, save, ORACLE fallback, sound, attempts) |
 
 ## Scripts and submission check
 
