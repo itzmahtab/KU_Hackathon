@@ -92,7 +92,7 @@ Level authors are protected by the validator: `npm run validate` rejects a ring 
 
 ## Polish and feedback
 
-- **Glow lighting and atmosphere** (WebGL): glow on Bit, rings, gems, capsules, the open gate and the boss; a vignette; a trail of data bits behind Bit at speed; circuit-board backgrounds with light pulses running along the traces; floating data motes; circuit-etched tiles with lit top edges; and every few seconds the "corrupted signal" briefly tears the screen.
+- **Glow lighting and atmosphere** (WebGL): glow on Bit, rings, gems, capsules, the open gate and the boss; a vignette; a trail of data bits behind Bit at speed; circuit-board backgrounds with light pulses running along the traces; floating data motes; circuit-etched tiles with lit top edges.
 - **A boss that looks the part**: The Corruptor is a horned, fanged virus with glowing magenta cracks, eyes that follow Bit, red/cyan glitch copies and a smoky aura. It gets redder and more unstable in phase 3.
 - **Retro handheld presentation**: the game sits in a CSS handheld frame (shown automatically on wide screens), with an optional LCD mode (`L`) that tints the screen green and adds scanlines.
 - **Three new pixel themes** (`lcd`, `amber`, `alert`) with tinted pixel-block tiles, stepped pixel hills and drifting binary rain.
@@ -148,7 +148,7 @@ ORACLE uses `askLines` and `askJson` from `src/ai/client.ts` (any OpenAI-compati
 **Offline behaviour (judges run without keys):**
 
 - The game is complete without AI. Every AI call has a hand-written fallback: the ORACLE `lines` and level `hints` in the level JSON, and three built-in boss taunts.
-- Order of preference: fresh AI reply → the last good AI reply cached in `localStorage` → the built-in text. The HUD badge says which: `ORACLE ● online`, `○ offline (cached lines)` or `○ offline (built-in lines)`.
+- Order of preference: fresh AI reply → the last good AI reply cached in `localStorage` → the built-in text. A status badge on the title screen, Level Select and in every level says which: `ORACLE AI ● ONLINE`, `○ OFFLINE · using saved AI lines` or `○ OFFLINE · using built-in lines`. It checks the endpoint itself (GET `/models`, no tokens) at start-up and every 15 s, so stopping or starting FreeLLMAPI shows up on its own.
 - Nothing ever waits on the model. Requests run in the background; hints and taunts show the fallback after at most 4 s / 3 s, and sector generation after at most 12 s; results are applied only if the level (or Level Select) is still open. Only one request runs at a time.
 - Generated sectors with no AI: the seeded plan is used instead (tested over 300 seeds: every one passes `validateLevel`, and its rings spell its code word).
 - Model output is treated as untrusted: at most 3 lines of 90 characters, markdown stripped, and any line with a link or key-like text dropped.
@@ -156,11 +156,12 @@ ORACLE uses `askLines` and `askJson` from `src/ai/client.ts` (any OpenAI-compati
 
 ### Turning on the AI with FreeLLMAPI (local demo)
 
-1. Start FreeLLMAPI on your machine (it serves `http://localhost:3001`) and create a unified API key in its dashboard.
+1. Start FreeLLMAPI on your machine (API on `http://localhost:3001`), add at least one provider key on its **Keys** page, and copy the unified key (`freellmapi-…`) from the top of that page.
 2. In the project folder, copy the template: `cp .env.example .env.local` (Windows: `copy .env.example .env.local`). `.env.local` is git-ignored: never commit it.
-3. Edit `.env.local` and paste your key after `VITE_AI_API_KEY=`. Leave `VITE_AI_BASE_URL=/llm/v1`, `VITE_AI_MODEL=auto` and `FREELLMAPI_URL=http://localhost:3001` as they are.
-4. Run `npm run dev` (restart it if it was running) and play. The HUD badge turns to `ORACLE ● online`; ORACLE terminals, `O` hints, adaptive hints and boss taunts now come from the model.
-5. Offline proof for the video: stop FreeLLMAPI and keep playing. Requests fail quietly, the badge shows `○ offline (cached lines)` and everything still works.
+3. Paste your key after `FREELLMAPI_KEY=` (no quotes needed). This variable has no `VITE_` prefix, so the key stays inside the dev server and is never sent to the browser.
+4. Run `npm run dev`. The terminal prints one line about ORACLE: `connected … ORACLE is online`, `answered 401 … the key was rejected` (copy the key again), or `cannot reach … Is FreeLLMAPI running?`.
+5. Play: the HUD badge shows `ORACLE ● online`; ORACLE terminals, `O` hints, adaptive hints and boss taunts come from the model.
+6. Offline proof for the video: stop FreeLLMAPI and keep playing. Requests fail quietly, the badge shows `○ offline (cached lines)` and everything still works.
 
 ### AI on the hosted Vercel build
 
@@ -170,11 +171,13 @@ The same `/llm/v1` path works on Vercel through a small serverless proxy, `api/l
    - `AI_BASE_URL`: any OpenAI-compatible `/v1` URL, e.g. `https://openrouter.ai/api/v1` (FreeLLMAPI on `localhost` is not reachable from Vercel; it must be a public URL)
    - `AI_API_KEY`: your provider key
    - `AI_MODEL`: the model id to use (the proxy always forces this model)
-2. Redeploy. At boot the game asks `/llm/v1/status`; when it answers `{"enabled":true}` ORACLE goes online, otherwise it stays in offline mode exactly as before.
+2. Redeploy. The game checks `/llm/v1/models` at start-up and every 15 s; the badge turns `ONLINE` when the proxy has a key and the provider answers, otherwise ORACLE stays offline exactly as before.
 
 The proxy only allows `status`, `models` and `chat/completions`, forces the model, caps prompts (6 messages, 8,000 characters) and replies (500 tokens), refuses calls from other sites, rate-limits each IP, and returns only the reply text. Without the variables the game makes one status request, gets `enabled: false`, and plays offline. Builds made anywhere other than Vercel (GitHub Pages, Netlify, `npm run preview`) skip that request entirely; set `AI_PROXY=1` at build time to force it for another host that serves the same proxy.
 
 Never put the key in a `VITE_` variable: those are baked into the public bundle. Do not run `npm run build` for deployment on a machine that has a real key in `.env.local`.
+
+For local dev, keep the key in `FREELLMAPI_KEY` (no `VITE_` prefix): the dev server adds it to `/llm` requests itself.
 
 ## Asset credits
 

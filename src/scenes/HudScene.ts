@@ -2,7 +2,7 @@ import Phaser from 'phaser';
 import { DEPTH, GAME, SCENES } from '@/config/game';
 import { bus } from '@/core/EventBus';
 import { TEX } from '@/core/textures';
-import { oracleStatus } from '@/ai/oracle';
+import { addOracleBadge } from '@/ui/OracleBadge';
 import { POWER_LOOK } from '@/entities/PowerCapsule';
 import { getLevel } from '@/levels/worlds';
 import { gameState } from '@/systems/GameState';
@@ -10,7 +10,7 @@ import { decodeWord, formatTime } from '@/systems/Progress';
 import { sfx } from '@/systems/Sfx';
 import { TouchControls } from '@/ui/TouchControls';
 import type { GameScene } from '@/scenes/GameScene';
-import type { OracleStatus, PowerKind } from '@/types';
+import type { PowerKind } from '@/types';
 
 /**
  * Heads-up display, running as a parallel scene above the game.
@@ -41,7 +41,6 @@ export class HudScene extends Phaser.Scene {
   private powerText!: Phaser.GameObjects.Text;
   private bossBar?: Phaser.GameObjects.Graphics;
   private bossText?: Phaser.GameObjects.Text;
-  private oracleText!: Phaser.GameObjects.Text;
   private muteText!: Phaser.GameObjects.Text;
   private assistText?: Phaser.GameObjects.Text;
 
@@ -109,9 +108,6 @@ export class HudScene extends Phaser.Scene {
       0,
       0.5,
     );
-    this.oracleText = this.text(GAME.WIDTH - 12, GAME.HEIGHT - 14, '', '11px', '#9fb4cc', GAME.MONO)
-      .setOrigin(1, 0.5)
-      .setVisible(false);
     this.muteText = this.text(GAME.WIDTH - 12, 70, '', '11px', '#ffb4b4', GAME.MONO).setOrigin(
       1,
       0.5,
@@ -120,7 +116,7 @@ export class HudScene extends Phaser.Scene {
     const objects = level?.objects ?? [];
     const hasBoss = objects.some((o) => o.type === 'boss.corruptor');
     // ORACLE can be asked (O) in every level, so the badge is always shown.
-    this.setOracle(oracleStatus());
+    addOracleBadge(this, GAME.WIDTH - 8, GAME.HEIGHT - 14, { suffix: '  ·  O: ask', size: '11px' });
     if (hasBoss) {
       this.bossBar = this.add.graphics().setDepth(DEPTH.hud);
       this.bossText = this.text(GAME.WIDTH / 2, 70, 'THE CORRUPTOR', '12px', '#ffb4c0', GAME.MONO)
@@ -153,7 +149,6 @@ export class HudScene extends Phaser.Scene {
         this.bossBar?.clear();
         this.bossText?.setText('SIGNAL DECODED').setColor('#7ef2d0');
       }),
-      bus.on('oracle:status', ({ status }) => this.setOracle(status)),
       bus.on('sound:muted', ({ muted }) => this.refreshMute(muted)),
       bus.on('assist:on', () => this.showAssist()),
     );
@@ -248,19 +243,6 @@ export class HudScene extends Phaser.Scene {
     g.lineStyle(1, 0xffffff, 0.4);
     for (let i = 1; i < 3; i++) g.lineBetween(x + (w * i) / 3, 81, x + (w * i) / 3, 93);
     this.bossText?.setText(`THE CORRUPTOR  ·  PHASE ${phase}`);
-  }
-
-  private setOracle(status: OracleStatus): void {
-    const label =
-      (status === 'online'
-        ? 'ORACLE ● online'
-        : status === 'cached'
-          ? 'ORACLE ○ offline (cached lines)'
-          : 'ORACLE ○ offline (built-in lines)') + '   ·   O: ask';
-    this.oracleText
-      .setText(label)
-      .setColor(status === 'online' ? '#7ef2d0' : '#9fb4cc')
-      .setVisible(true);
   }
 
   private showAssist(): void {

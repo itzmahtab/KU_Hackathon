@@ -29,44 +29,81 @@ export function oracleStatus(): OracleStatus {
   return status;
 }
 
+/** Change the status and tell the badges, only when it actually changes. */
 function setStatus(next: OracleStatus): void {
+  if (next === status) return;
   status = next;
   bus.emit('oracle:status', { status: next });
 }
 
-/** Set by `probeAi()` when a hosted proxy (Vercel `api/llm.ts`) says it has a key. */
-let hostedAi = false;
+/** Offline, with or without AI lines saved from an earlier online session. */
+function offlineStatus(): OracleStatus {
+  return Object.keys(readCache()).length > 0 ? 'cached' : 'offline';
+}
+
+const PROBE_EVERY_MS = 15_000;
+const PROBE_TIMEOUT_MS = 4000;
+let probing = false;
+let watching = false;
 
 /**
- * Is an AI endpoint available? Dev builds use the Vite proxy; an explicit
- * `VITE_AI_BASE_URL` counts too. A production build has neither, so it asks
- * its own host once at boot (`probeAi`) and stays offline until that answers
- * yes. Builds made anywhere but Vercel skip the probe and make no request.
+ * Ask the AI endpoint whether it is reachable right now (GET /models, which
+ * costs no tokens) and update the status. Never throws.
+ */
+export async function probeAi(): Promise<OracleStatus> {
+  if (!aiConfigured()) {
+    setStatus(offlineStatus());
+    return status;
+  }
+  if (probing) return status;
+  probing = true;
+  const { baseUrl, apiKey } = aiConfig();
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), PROBE_TIMEOUT_MS);
+  try {
+    const response = await fetch(`${baseUrl.replace(/\/+$/, '')}/models`, {
+      headers: apiKey ? { Authorization: `Bearer ${apiKey}` } : {},
+      signal: controller.signal,
+    });
+    setStatus(response.ok ? 'online' : offlineStatus());
+  } catch {
+    setStatus(offlineStatus());
+  } finally {
+    clearTimeout(timeout);
+    probing = false;
+  }
+  return status;
+}
+
+/**
+ * Keep the status honest: check once at start-up, then every 15 s while the
+ * tab is visible, so stopping or starting FreeLLMAPI shows up on its own.
+ */
+export function startStatusWatch(): void {
+  if (watching || typeof window === 'undefined') return;
+  watching = true;
+  status = aiConfigured() ? 'checking' : offlineStatus();
+  void probeAi();
+  setInterval(() => {
+    if (document.visibilityState === 'visible') void probeAi();
+  }, PROBE_EVERY_MS);
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible') void probeAi();
+  });
+}
+
+/**
+ * Is an AI endpoint configured at all? Dev builds use the Vite proxy; an
+ * explicit `VITE_AI_BASE_URL` counts too; and builds made on Vercel have the
+ * `api/llm.ts` proxy behind the same `/llm/v1` path (`__AI_PROXY__`, set in
+ * vite.config.ts). Anywhere else a production build stays offline and makes
+ * no network request.
  */
 export function aiConfigured(): boolean {
   const env = import.meta.env ?? {};
   if (typeof env.VITE_AI_BASE_URL === 'string' && env.VITE_AI_BASE_URL.length > 0) return true;
-  return env.DEV === true || hostedAi;
-}
-
-/** Ask the host whether its AI proxy is configured. Never throws. */
-export async function probeAi(timeoutMs = 3000): Promise<boolean> {
-  if (aiConfigured()) return true;
-  // Only Vercel builds have the proxy; elsewhere a probe would just 404.
-  if (typeof __AI_PROXY__ === 'undefined' || !__AI_PROXY__) return false;
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), timeoutMs);
-  try {
-    const base = aiConfig().baseUrl.replace(/\/+$/, '');
-    const response = await fetch(`${base}/status`, { signal: controller.signal });
-    const data: unknown = response.ok ? await response.json() : null;
-    hostedAi = Boolean(data && (data as { enabled?: unknown }).enabled === true);
-  } catch {
-    hostedAi = false;
-  } finally {
-    clearTimeout(timer);
-  }
-  return hostedAi;
+  if (typeof __AI_PROXY__ !== 'undefined' && __AI_PROXY__) return true;
+  return env.DEV === true;
 }
 
 /** Treat model output as untrusted: short, plain, no links or keys. */
@@ -119,12 +156,10 @@ const SYSTEM = [
 async function lines(cacheKey: string, prompt: string, fallback: string[]): Promise<string[]> {
   const cached = readCache()[cacheKey];
   if (!aiConfigured() || inFlight) {
-    if (cached?.length) {
-      setStatus('cached');
-      return cached;
-    }
-    setStatus('offline');
-    return fallback;
+    // Busy with another request: answer from cache, but do not claim we are
+    // offline (the status watcher knows better).
+    if (!aiConfigured()) setStatus(offlineStatus());
+    return cached?.length ? cached : fallback;
   }
 
   inFlight = true;
@@ -140,12 +175,8 @@ async function lines(cacheKey: string, prompt: string, fallback: string[]): Prom
   } finally {
     inFlight = false;
   }
-  if (cached?.length) {
-    setStatus('cached');
-    return cached;
-  }
-  setStatus('offline');
-  return fallback;
+  setStatus(offlineStatus());
+  return cached?.length ? cached : fallback;
 }
 
 /** Resolve within `ms` with whatever is ready: the AI reply or the fallback. */

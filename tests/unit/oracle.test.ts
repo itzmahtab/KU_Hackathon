@@ -1,5 +1,5 @@
-import { describe, expect, it } from 'vitest';
-import { bossTaunt, oracleHint, sanitizeLines } from '@/ai/oracle';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { bossTaunt, oracleHint, probeAi, sanitizeLines } from '@/ai/oracle';
 
 describe('ORACLE (offline-first AI)', () => {
   it('keeps model output short, plain and safe', () => {
@@ -35,10 +35,32 @@ describe('ORACLE (offline-first AI)', () => {
   });
 });
 
-describe('ORACLE on a hosted build', () => {
-  it('probeAi resolves without throwing', async () => {
-    const { probeAi } = await import('@/ai/oracle');
-    // Vitest runs as a dev build, where the dev proxy already counts as AI.
-    await expect(probeAi()).resolves.toBe(true);
+describe('ORACLE status check', () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  it('reports ONLINE when the AI endpoint answers', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => ({ ok: true }) as Response),
+    );
+    await expect(probeAi()).resolves.toBe('online');
+  });
+
+  it('reports OFFLINE when the key is rejected', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => ({ ok: false, status: 401 }) as Response),
+    );
+    await expect(probeAi()).resolves.toBe('offline');
+  });
+
+  it('reports OFFLINE when the server is not running', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => {
+        throw new TypeError('fetch failed');
+      }),
+    );
+    await expect(probeAi()).resolves.toBe('offline');
   });
 });

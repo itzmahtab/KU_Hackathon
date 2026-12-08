@@ -4,7 +4,9 @@ import { resolveTheme } from '@/config/theme';
 import { createBackground } from '@/core/background';
 import { WORLDS, registerLevel, type World } from '@/levels/worlds';
 import { generateSector, type GeneratedSector } from '@/ai/sector';
-import { aiConfigured } from '@/ai/oracle';
+import { oracleStatus } from '@/ai/oracle';
+import { bus } from '@/core/EventBus';
+import { addOracleBadge } from '@/ui/OracleBadge';
 import { allLevelIds, currentMaxLives, currentUpgrades } from '@/systems/Abilities';
 import { save } from '@/systems/SaveManager';
 import { gameState } from '@/systems/GameState';
@@ -182,6 +184,9 @@ export class LevelSelectScene extends Phaser.Scene {
     this.updateSectorText();
 
     const kb = this.input.keyboard;
+    addOracleBadge(this, GAME.WIDTH - 10, 18);
+    const offStatus = bus.on('oracle:status', () => this.updateSectorText());
+    this.events.once(Phaser.Scenes.Events.SHUTDOWN, offStatus);
     kb?.on('keydown-G', (event: KeyboardEvent) => this.generate(event.shiftKey));
     kb?.on('keydown-OPEN_BRACKET', () => this.changeSeed(-1));
     kb?.on('keydown-CLOSED_BRACKET', () => this.changeSeed(1));
@@ -191,7 +196,7 @@ export class LevelSelectScene extends Phaser.Scene {
   }
 
   private updateSectorText(status?: string): void {
-    const mode = aiConfigured() ? 'AI' : 'offline';
+    const mode = oracleStatus() === 'online' ? 'AI' : 'offline';
     this.sectorText?.setText(
       status ??
         `G  generate sector #${this.seed} (${mode})    [ ]  change seed    SHIFT+G  ask AI again`,
