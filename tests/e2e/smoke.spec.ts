@@ -139,3 +139,59 @@ test('completing 1-1 unlocks 1-2 and Enter starts the next level', async ({ page
   expect(await activeScenes(page)).toContain('Hud');
   expect(errors, errors.join('\n')).toEqual([]);
 });
+
+test('G on Level Select builds a generated sector offline and it can be beaten', async ({
+  page,
+}) => {
+  const errors = collectErrors(page);
+  await bootToTitle(page);
+  await page.keyboard.press('Enter');
+  await page.waitForTimeout(400);
+  if ((await activeScenes(page)).includes('Intro')) {
+    await page.keyboard.press('Escape');
+    await page.waitForTimeout(400);
+  }
+
+  // The production build has no AI endpoint: the seeded offline plan is used.
+  await page.keyboard.press('g');
+  await page.waitForFunction(
+    () => {
+      const game = (window as { __DECODIFY__?: any }).__DECODIFY__;
+      const scene = game.scene.getScene('Game');
+      return game.scene.isActive('Game') && String(scene?.levelDef?.id).startsWith('sector-');
+    },
+    null,
+    { timeout: 8000 },
+  );
+  const hint = await page.evaluate(
+    () => (window as { __DECODIFY__?: any }).__DECODIFY__.scene.getScene('Game').levelDef.hint,
+  );
+  expect(hint).toContain('offline seed plan');
+
+  const ringSpots = await page.evaluate(() => {
+    const game = (window as { __DECODIFY__?: any }).__DECODIFY__;
+    const scene = game.scene.getScene('Game');
+    return (scene.levelDef.objects as Array<{ type: string; x: number; y: number }>)
+      .filter((o) => o.type === 'ring')
+      .map((o) => scene.level.tileToWorld(o.x, o.y));
+  });
+  for (const spot of ringSpots) {
+    await page.evaluate(({ x, y }) => {
+      const game = (window as { __DECODIFY__?: any }).__DECODIFY__;
+      game.scene.getScene('Game').player.body.reset(x, y);
+    }, spot);
+    await page.waitForTimeout(250);
+  }
+  await teleportToGoal(page);
+  await page.waitForFunction(
+    () => (window as { __DECODIFY__?: any }).__DECODIFY__.scene.isActive('Result'),
+    null,
+    { timeout: 8000 },
+  );
+
+  // A side room never triggers the ending; Enter plays it again.
+  await page.keyboard.press('Enter');
+  await page.waitForTimeout(600);
+  expect(await activeScenes(page)).toContain('Game');
+  expect(errors, errors.join('\n')).toEqual([]);
+});

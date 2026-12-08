@@ -120,7 +120,7 @@ export interface GameEvents {
 
 export type BallSize = 'small' | 'normal' | 'big';
 export type PowerKind = 'shield' | 'overclock' | 'magnet' | 'titan';
-export type OracleStatus = 'online' | 'offline' | 'cached';
+export type OracleStatus = 'checking' | 'online' | 'offline' | 'cached';
 
 /** Result handed to the ResultScene. */
 export interface RunResult {

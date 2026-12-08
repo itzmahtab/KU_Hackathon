@@ -2,6 +2,7 @@ import Phaser from 'phaser';
 import { DEPTH, GAME, SCENES } from '@/config/game';
 import { bus } from '@/core/EventBus';
 import { getLevel, nextLevel } from '@/levels/worlds';
+import { isSectorId } from '@/ai/sector';
 import { currentMaxLives } from '@/systems/Abilities';
 import { CHEAT_CODE, CHEAT_AFTER, gameState } from '@/systems/GameState';
 import { formatTime } from '@/systems/Progress';
@@ -32,7 +33,8 @@ export class ResultScene extends Phaser.Scene {
     const level = getLevel(data.levelId);
     const next = nextLevel(data.levelId);
     const best = save.bestFor(data.levelId);
-    const finalLevel = complete && !next;
+    // Generated sectors are side rooms: they never lead to the ending.
+    const finalLevel = complete && !next && !isSectorId(data.levelId);
 
     this.add
       .rectangle(0, 0, GAME.WIDTH, GAME.HEIGHT, complete ? 0x10251c : 0x26141a, 0.94)
@@ -178,7 +180,7 @@ export class ResultScene extends Phaser.Scene {
         onClick: () => this.retry(),
       });
     } else {
-      new Button(this, GAME.WIDTH / 2, primaryY, 'Try again', {
+      new Button(this, GAME.WIDTH / 2, primaryY, complete ? 'Play again' : 'Try again', {
         primary: true,
         onClick: () => this.retry(),
       });
@@ -195,7 +197,7 @@ export class ResultScene extends Phaser.Scene {
           ? 'ENTER  continue      ESC  level select'
           : complete && next
             ? 'ENTER  next      R  retry      ESC  level select'
-            : 'ENTER / R  try again      ESC  level select',
+            : `ENTER / R  ${complete ? 'play again' : 'try again'}      ESC  level select`,
         { fontFamily: GAME.MONO, fontSize: '12px', color: '#c9d6e8' },
       )
       .setOrigin(0.5)

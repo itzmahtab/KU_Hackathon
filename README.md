@@ -48,6 +48,8 @@ On Windows PowerShell, use `npm.cmd install` / `npm.cmd run dev` / `npm.cmd run 
 | Live physics tuning panel                      | `~` / `` ` ``                                  |
 | Unlock all levels and abilities (Level Select) | `U`                                            |
 | Quick-play a level (Level Select)              | `1`–`9`                                        |
+| Generate a bonus sector (Level Select)         | `G` (`Shift+G`: ask the AI again)              |
+| Change the sector seed (Level Select)          | `[` / `]`                                      |
 | Reset saved progress (Title, press twice)      | `R`                                            |
 
 ## Levels
@@ -90,7 +92,7 @@ Level authors are protected by the validator: `npm run validate` rejects a ring 
 
 ## Polish and feedback
 
-- **Glow lighting and atmosphere** (WebGL): glow on Bit, rings, gems, capsules, the open gate and the boss; a vignette; a trail of data bits behind Bit at speed; circuit-board backgrounds with light pulses running along the traces; floating data motes; circuit-etched tiles with lit top edges; and every few seconds the "corrupted signal" briefly tears the screen.
+- **Glow lighting and atmosphere** (WebGL): glow on Bit, rings, gems, capsules, the open gate and the boss; a vignette; a trail of data bits behind Bit at speed; circuit-board backgrounds with light pulses running along the traces; floating data motes; circuit-etched tiles with lit top edges.
 - **A boss that looks the part**: The Corruptor is a horned, fanged virus with glowing magenta cracks, eyes that follow Bit, red/cyan glitch copies and a smoky aura. It gets redder and more unstable in phase 3.
 - **Retro handheld presentation**: the game sits in a CSS handheld frame (shown automatically on wide screens), with an optional LCD mode (`L`) that tints the screen green and adds scanlines.
 - **Three new pixel themes** (`lcd`, `amber`, `alert`) with tinted pixel-block tiles, stepped pixel hills and drifting binary rain.
@@ -133,32 +135,35 @@ The brief called the starter "buggy, bad UX". We found and fixed:
 
 ## AI feature: ORACLE (optional bonus track), and how it behaves offline
 
-ORACLE uses `askLines` from `src/ai/client.ts` (any OpenAI-compatible `/v1` endpoint, e.g. FreeLLMAPI) in three ways:
+ORACLE uses `askLines` and `askJson` from `src/ai/client.ts` (any OpenAI-compatible `/v1` endpoint, e.g. FreeLLMAPI). It covers all three reference patterns from `docs/AI.md`: dynamic NPC lines (Demo A), procedural levels (Demo B) and adaptive hints (Demo C).
 
 1. **ORACLE terminals** in five levels greet Bit with lines that react to deaths, time and abilities.
 2. **Adaptive hints**: after 3 deaths in the same area (within 6 tiles), ORACLE gives a hint for that spot.
 3. **Boss taunts**: The Corruptor taunts Bit at the start of each phase.
 4. **Ask ORACLE (`O`)** in any level for a hint about where you are and how many rings are left. The HUD badge (`ORACLE ○ offline · O: ask`) makes the feature visible within seconds.
+5. **Generated Sectors (`G` on Level Select)**: schema-validated procedural rooms. The model writes a small JSON _Sector Plan_ (name, code word, theme, 6-10 segments chosen from a fixed list such as `gap`, `ledge`, `mover`, `drone`, and ORACLE's briefing). `src/ai/sector.ts` checks it against a strict schema; if it fails, it asks once more with the exact errors in the prompt. The game then builds the room from hand-made segments that need only a normal jump, runs the result through `validateLevel()`, and only then calls `registerLevel()`. The same seed always gives the same room (`[` `]` change the seed; the last good AI plan per seed is cached, `Shift+G` asks again). With no AI, a seeded generator writes the plan, so the button works offline too. The level's opening hint says where the plan came from: `AI-planned`, `cached AI plan` or `offline seed plan`.
 
-**In one sentence:** the model only decides _what ORACLE and The Corruptor say_ (short lines, hints and taunts); the game guarantees that every level, gate, ability and the boss work identically with no model at all.
+**In one sentence:** the model decides _what ORACLE and The Corruptor say_ and _how a bonus sector is themed and paced_; the game guarantees that every room it builds is valid and beatable, and that every level, gate, ability and the boss work identically with no model at all.
 
 **Offline behaviour (judges run without keys):**
 
 - The game is complete without AI. Every AI call has a hand-written fallback: the ORACLE `lines` and level `hints` in the level JSON, and three built-in boss taunts.
-- Order of preference: fresh AI reply → the last good AI reply cached in `localStorage` → the built-in text. The HUD badge says which: `ORACLE ● online`, `○ offline (cached lines)` or `○ offline (built-in lines)`.
-- Nothing ever waits on the model. Requests run in the background; hints and taunts show the fallback after at most 4 s / 3 s; results are applied only if the level is still running. Only one request runs at a time.
+- Order of preference: fresh AI reply → the last good AI reply cached in `localStorage` → the built-in text. A status badge on the title screen, Level Select and in every level says which: `ORACLE AI ● ONLINE`, `○ OFFLINE · using saved AI lines` or `○ OFFLINE · using built-in lines`. It checks the endpoint itself (GET `/models`, no tokens) at start-up and every 15 s, so stopping or starting FreeLLMAPI shows up on its own.
+- Nothing ever waits on the model. Requests run in the background; hints and taunts show the fallback after at most 4 s / 3 s, and sector generation after at most 12 s; results are applied only if the level (or Level Select) is still open. Only one request runs at a time.
+- Generated sectors with no AI: the seeded plan is used instead (tested over 300 seeds: every one passes `validateLevel`, and its rings spell its code word).
 - Model output is treated as untrusted: at most 3 lines of 90 characters, markdown stripped, and any line with a link or key-like text dropped.
 - A production build with no `VITE_AI_BASE_URL` makes **no network request at all** and goes straight to the built-in lines.
 
 ### Turning on the AI with FreeLLMAPI (local demo)
 
-1. Start FreeLLMAPI on your machine (it serves `http://localhost:3001`) and create a unified API key in its dashboard.
+1. Start FreeLLMAPI on your machine (API on `http://localhost:3001`), add at least one provider key on its **Keys** page, and copy the unified key (`freellmapi-…`) from the top of that page.
 2. In the project folder, copy the template: `cp .env.example .env.local` (Windows: `copy .env.example .env.local`). `.env.local` is git-ignored: never commit it.
-3. Edit `.env.local` and paste your key after `VITE_AI_API_KEY=`. Leave `VITE_AI_BASE_URL=/llm/v1`, `VITE_AI_MODEL=auto` and `FREELLMAPI_URL=http://localhost:3001` as they are.
-4. Run `npm run dev` (restart it if it was running) and play. The HUD badge turns to `ORACLE ● online`; ORACLE terminals, `O` hints, adaptive hints and boss taunts now come from the model.
-5. Offline proof for the video: stop FreeLLMAPI and keep playing. Requests fail quietly, the badge shows `○ offline (cached lines)` and everything still works.
+3. Paste your key after `FREELLMAPI_KEY=` (no quotes needed). This variable has no `VITE_` prefix, so the key stays inside the dev server and is never sent to the browser.
+4. Run `npm run dev`. The terminal prints one line about ORACLE: `connected … ORACLE is online`, `answered 401 … the key was rejected` (copy the key again), or `cannot reach … Is FreeLLMAPI running?`.
+5. Play: the HUD badge shows `ORACLE ● online`; ORACLE terminals, `O` hints, adaptive hints and boss taunts come from the model.
+6. Offline proof for the video: stop FreeLLMAPI and keep playing. Requests fail quietly, the badge shows `○ offline (cached lines)` and everything still works.
 
-The `/llm` proxy only exists in `npm run dev`. The hosted Vercel build has no proxy and no key, so it always runs ORACLE offline. Do not run `npm run build` for deployment on a machine that has a real key in `.env.local`: `VITE_` variables are baked into the public bundle.
+The `/llm` proxy only exists in `npm run dev`. The hosted Vercel build has no proxy and no key, so it always runs ORACLE offline. Keep the key in `FREELLMAPI_KEY`, not in a `VITE_` variable: `VITE_` values are baked into the public bundle by `npm run build`.
 
 ## Asset credits
 
@@ -166,19 +171,20 @@ All art (Bit, tiles, rings, gate, drones, the boss, backgrounds) is drawn at run
 
 ## Project map (what we added)
 
-| Path                                      | What                                                                                               |
-| :---------------------------------------- | :------------------------------------------------------------------------------------------------- |
-| `src/entities/Ball.ts`                    | Bit: movement, abilities, sizes, power-ups, rendering                                              |
-| `src/entities/*.ts`, `src/entities/boss/` | Rings, gate, checkpoints, pads, streams, blocks, drone, gems, capsules, ORACLE, boss               |
-| `src/systems/Upgrades.ts`, `Abilities.ts` | Abilities earned per level (pure + save-backed)                                                    |
-| `src/systems/Progress.ts`                 | Code word decoding, ranks, time format, death clustering (pure)                                    |
-| `src/systems/GameState.ts`                | Attempts, checkpoints, rings, timer, deaths                                                        |
-| `src/systems/Sfx.ts`                      | Synth sound effects + mute                                                                         |
-| `src/ai/oracle.ts`                        | ORACLE: prompts, cache, fallbacks, sanitising                                                      |
-| `src/ui/Display.ts`, `index.html`         | Handheld frame and LCD mode                                                                        |
-| `src/scenes/`                             | HUD, Result (rank + upgrade card), Level Select (grid), Ending                                     |
-| `src/levels/world1–3/`                    | The seven levels                                                                                   |
-| `tests/unit/`                             | 60 unit tests (upgrades, ranks, decoding, validator rules, save, ORACLE fallback, sound, attempts) |
+| Path                                      | What                                                                                              |
+| :---------------------------------------- | :------------------------------------------------------------------------------------------------ |
+| `src/entities/Ball.ts`                    | Bit: movement, abilities, sizes, power-ups, rendering                                             |
+| `src/entities/*.ts`, `src/entities/boss/` | Rings, gate, checkpoints, pads, streams, blocks, drone, gems, capsules, ORACLE, boss              |
+| `src/systems/Upgrades.ts`, `Abilities.ts` | Abilities earned per level (pure + save-backed)                                                   |
+| `src/systems/Progress.ts`                 | Code word decoding, ranks, time format, death clustering (pure)                                   |
+| `src/systems/GameState.ts`                | Attempts, checkpoints, rings, timer, deaths                                                       |
+| `src/systems/Sfx.ts`                      | Synth sound effects + mute                                                                        |
+| `src/ai/oracle.ts`                        | ORACLE: prompts, cache, fallbacks, sanitising                                                     |
+| `src/ai/sector.ts`                        | Generated Sectors: plan schema, AI request + retry, seeded fallback, segment assembler            |
+| `src/ui/Display.ts`, `index.html`         | Handheld frame and LCD mode                                                                       |
+| `src/scenes/`                             | HUD, Result (rank + upgrade card), Level Select (grid), Ending                                    |
+| `src/levels/world1–3/`                    | The seven levels                                                                                  |
+| `tests/unit/`                             | 67 unit tests (upgrades, ranks, decoding, validator rules, save, ORACLE fallback, sectors, sound) |
 
 ## Scripts and submission check
 
@@ -188,7 +194,7 @@ All art (Bit, tiles, rings, gate, drones, the boss, backgrounds) is drawn at run
 | `npm run check`                     | Decodify identity check, key scan, `validate`, `typecheck`, `test`, `build` |
 | `npm run validate`                  | Validate every level JSON (including the Decodify rules)                    |
 | `npm test`                          | Vitest unit tests                                                           |
-| `npm run test:e2e`                  | Playwright smoke tests (boot, play, decode 1-1, next level)                 |
+| `npm run test:e2e`                  | Playwright smoke tests (boot, play, decode 1-1, next level, offline sector) |
 | `npm run build` / `npm run preview` | Static build into `dist/` / serve it                                        |
 
 ## Deploying

@@ -10,6 +10,7 @@ import { save } from '@/systems/SaveManager';
 import { sfx } from '@/systems/Sfx';
 import { music } from '@/systems/Music';
 import { introSeen } from '@/scenes/IntroScene';
+import { addOracleBadge } from '@/ui/OracleBadge';
 
 /**
  * Boot: build the generated art and restore tuning, then move on.
@@ -191,6 +192,8 @@ export class TitleScene extends Phaser.Scene {
         color: '#1f3313',
       })
       .setOrigin(0.5);
+
+    addOracleBadge(this, GAME.WIDTH - 10, 18);
 
     this.input.keyboard?.on('keydown-ENTER', () => this.play());
     this.input.keyboard?.on('keydown-SPACE', () => this.play());

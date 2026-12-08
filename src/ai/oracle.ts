@@ -13,7 +13,7 @@
  * apply the result only if the scene is still running.
  */
 import { bus } from '@/core/EventBus';
-import { askLines } from '@/ai/client';
+import { aiConfig, askLines } from '@/ai/client';
 import type { OracleStatus } from '@/types';
 
 const CACHE_KEY = 'decodify.oracle.v1';
@@ -29,9 +29,67 @@ export function oracleStatus(): OracleStatus {
   return status;
 }
 
+/** Change the status and tell the badges, only when it actually changes. */
 function setStatus(next: OracleStatus): void {
+  if (next === status) return;
   status = next;
   bus.emit('oracle:status', { status: next });
+}
+
+/** Offline, with or without AI lines saved from an earlier online session. */
+function offlineStatus(): OracleStatus {
+  return Object.keys(readCache()).length > 0 ? 'cached' : 'offline';
+}
+
+const PROBE_EVERY_MS = 15_000;
+const PROBE_TIMEOUT_MS = 4000;
+let probing = false;
+let watching = false;
+
+/**
+ * Ask the AI endpoint whether it is reachable right now (GET /models, which
+ * costs no tokens) and update the status. Never throws.
+ */
+export async function probeAi(): Promise<OracleStatus> {
+  if (!aiConfigured()) {
+    setStatus(offlineStatus());
+    return status;
+  }
+  if (probing) return status;
+  probing = true;
+  const { baseUrl, apiKey } = aiConfig();
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), PROBE_TIMEOUT_MS);
+  try {
+    const response = await fetch(`${baseUrl.replace(/\/+$/, '')}/models`, {
+      headers: apiKey ? { Authorization: `Bearer ${apiKey}` } : {},
+      signal: controller.signal,
+    });
+    setStatus(response.ok ? 'online' : offlineStatus());
+  } catch {
+    setStatus(offlineStatus());
+  } finally {
+    clearTimeout(timeout);
+    probing = false;
+  }
+  return status;
+}
+
+/**
+ * Keep the status honest: check once at start-up, then every 15 s while the
+ * tab is visible, so stopping or starting FreeLLMAPI shows up on its own.
+ */
+export function startStatusWatch(): void {
+  if (watching || typeof window === 'undefined') return;
+  watching = true;
+  status = aiConfigured() ? 'checking' : offlineStatus();
+  void probeAi();
+  setInterval(() => {
+    if (document.visibilityState === 'visible') void probeAi();
+  }, PROBE_EVERY_MS);
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible') void probeAi();
+  });
 }
 
 /**
@@ -95,12 +153,10 @@ const SYSTEM = [
 async function lines(cacheKey: string, prompt: string, fallback: string[]): Promise<string[]> {
   const cached = readCache()[cacheKey];
   if (!aiConfigured() || inFlight) {
-    if (cached?.length) {
-      setStatus('cached');
-      return cached;
-    }
-    setStatus('offline');
-    return fallback;
+    // Busy with another request: answer from cache, but do not claim we are
+    // offline (the status watcher knows better).
+    if (!aiConfigured()) setStatus(offlineStatus());
+    return cached?.length ? cached : fallback;
   }
 
   inFlight = true;
@@ -116,12 +172,8 @@ async function lines(cacheKey: string, prompt: string, fallback: string[]): Prom
   } finally {
     inFlight = false;
   }
-  if (cached?.length) {
-    setStatus('cached');
-    return cached;
-  }
-  setStatus('offline');
-  return fallback;
+  setStatus(offlineStatus());
+  return cached?.length ? cached : fallback;
 }
 
 /** Resolve within `ms` with whatever is ready: the AI reply or the fallback. */

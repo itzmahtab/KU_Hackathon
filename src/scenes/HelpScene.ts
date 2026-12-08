@@ -216,9 +216,9 @@ export const HELP_PAGES: Page[] = [
         text: 'Stomps, rings, double bounces and springs in one airtime build a chain. Land to cash it in.',
       },
       {
-        glyph: 'S',
-        title: 'Ranks',
-        text: 'S: no deaths, under par time. A: 1 death. B: up to 3. C: you made it!',
+        glyph: 'G',
+        title: 'Generated sectors',
+        text: 'G on Level Select: ORACLE plans a bonus room (offline: a seeded one). [ ] change the seed.',
       },
       {
         glyph: 'U',
