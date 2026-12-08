@@ -150,9 +150,61 @@ export class LevelManager {
    * fewer collision checks and no "catching" on seams between tiles.
    */
   private buildBodies(): void {
+    this.buildSolidRects();
     for (let y = 0; y < this.heightTiles; y++) {
-      this.buildRunsInRow(y, 'solid', false);
       this.buildRunsInRow(y, 'oneway', true);
+    }
+  }
+
+  /**
+   * Solid tiles become rectangles: each row is split into runs, and runs with
+   * the same start and end on consecutive rows are merged into one tall body.
+   * A wall is then one body instead of a stack of 1-tile rows, so Bit can no
+   * longer catch on the seams between rows while sliding or bouncing along it.
+   */
+  private buildSolidRects(): void {
+    const open = new Map<string, { x1: number; x2: number; y1: number }>();
+    const close = (rect: { x1: number; x2: number; y1: number }, yEnd: number) => {
+      const size = this.tileSize;
+      const width = (rect.x2 - rect.x1 + 1) * size;
+      const height = (yEnd - rect.y1 + 1) * size;
+      const body = this.scene.add.rectangle(
+        rect.x1 * size + width / 2,
+        rect.y1 * size + height / 2,
+        width,
+        height,
+        0x000000,
+        0,
+      );
+      this.scene.physics.add.existing(body, true);
+      this.solids.add(body);
+    };
+
+    for (let y = 0; y <= this.heightTiles; y++) {
+      const runs = new Set<string>();
+      if (y < this.heightTiles) {
+        let start = -1;
+        for (let x = 0; x <= this.widthTiles; x++) {
+          const solid = x < this.widthTiles && this.kindAt(x, y) === 'solid';
+          if (solid && start < 0) start = x;
+          if (!solid && start >= 0) {
+            runs.add(`${start},${x - 1}`);
+            start = -1;
+          }
+        }
+      }
+      // Close rectangles whose run does not continue on this row.
+      for (const [key, rect] of open) {
+        if (!runs.has(key)) {
+          close(rect, y - 1);
+          open.delete(key);
+        }
+      }
+      for (const key of runs) {
+        if (open.has(key)) continue;
+        const [x1, x2] = key.split(',').map(Number);
+        open.set(key, { x1, x2, y1: y });
+      }
     }
   }
 

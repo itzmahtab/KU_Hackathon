@@ -276,6 +276,18 @@ export class Ball extends Player {
     );
   }
 
+  /**
+   * Springs always launch at full power. The starter treated a spring like a
+   * jump, so not holding jump cut it by more than half, and the 1-1 secret
+   * spring could not reach its gem.
+   */
+  override springBounce(): void {
+    super.springBounce();
+    this.jumpCutDone = true;
+    this.slamming = false;
+    this.squashUntil = this.scene.time.now + 110;
+  }
+
   /** One extra jump in mid-air once Double Bounce is unlocked. */
   protected override tryAirJump(): boolean {
     if (this.airJumps <= 0 || this.slamming) return false;
