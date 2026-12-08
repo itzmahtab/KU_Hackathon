@@ -9,7 +9,6 @@ import { PLAYER_SPEC } from '@/content/player';
 import { save } from '@/systems/SaveManager';
 import { sfx } from '@/systems/Sfx';
 import { music } from '@/systems/Music';
-import { introSeen } from '@/scenes/IntroScene';
 
 /**
  * Boot: build the generated art and restore tuning, then move on.
@@ -192,8 +191,10 @@ export class TitleScene extends Phaser.Scene {
       })
       .setOrigin(0.5);
 
-    this.input.keyboard?.on('keydown-ENTER', () => this.play());
-    this.input.keyboard?.on('keydown-SPACE', () => this.play());
+    // Every jump key confirms, as in the rulebook's controls table.
+    for (const key of ['ENTER', 'SPACE', 'Z', 'W', 'UP']) {
+      this.input.keyboard?.on(`keydown-${key}`, () => this.play());
+    }
     this.input.once('pointerdown', () => this.play());
     this.input.keyboard?.on('keydown-R', () => this.resetProgress());
     this.input.keyboard?.on('keydown-H', () =>
@@ -206,8 +207,9 @@ export class TitleScene extends Phaser.Scene {
 
   private play(): void {
     sfx.play('confirm');
-    // The story plays once, the first time.
-    this.scene.start(introSeen() ? SCENES.LEVEL_SELECT : SCENES.INTRO);
+    // Straight to Level Select, so "Enter twice" reaches Level 1 as the
+    // rulebook says. The story intro is one key away (I).
+    this.scene.start(SCENES.LEVEL_SELECT);
   }
 
   private resetProgress(): void {

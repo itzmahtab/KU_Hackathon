@@ -6,7 +6,7 @@ A virus called **The Corruptor** has scrambled the network. You play **Bit**, a 
 
 **Team:** mahi · emon · tareq
 
-**Play online:** _see the live URL in the submission form (Vercel)_
+**Play online:** https://decodify-nu.vercel.app
 
 ## Quick start
 
@@ -24,7 +24,7 @@ On Windows PowerShell, use `npm.cmd install` / `npm.cmd run dev` / `npm.cmd run 
 ## Help, story and tutorial
 
 - **How to Play** (`H` on the title screen or Level Select, or **Help** in the pause menu): six illustrated pages drawn with the game's own sprites: _How to play_ (goal, rings, gate, checkpoints, ranks), _Controls_, _Abilities_ (what each does and which level unlocks it), _Power-ups_ (capsules, Root Gems, size pads, streams), _Hazards_ (enemies, spikes, cracked blocks, springs, the boss) and _ORACLE & tips_ (AI hints, cheat code, Bounce Chain, ranks, the judges' `U` key).
-- **Story intro**: the first time you press Enter, ORACLE sends a typed "incoming transmission" that sets up the story (replay it with `I` on the title screen).
+- **Story intro**: press `I` on the title screen and ORACLE sends a typed "incoming transmission" that sets up the story. It is opt-in so that **Enter, Enter** always goes Title → Level Select → Level 1.
 - **In-level tutorials**: every level opens with a one-line tip, ORACLE terminals in five levels explain the new mechanic in character, and new abilities are explained on the "UPGRADE UNLOCKED" card.
 
 ## Controls
@@ -32,7 +32,7 @@ On Windows PowerShell, use `npm.cmd install` / `npm.cmd run dev` / `npm.cmd run 
 | Action                                         | Keys                                           |
 | :--------------------------------------------- | :--------------------------------------------- |
 | Roll left / right                              | `←` `→` or `A` `D`                             |
-| Jump (and confirm in menus)                    | `Space`, `W`, `Z`, `↑`                         |
+| Jump (and confirm on Title and Level Select)   | `Space`, `W`, `Z`, `↑`                         |
 | Drop through a one-way platform                | hold `↓` or `S` on it                          |
 | **Charged Bounce** (after 1-1)                 | hold `↓` on solid ground, then jump            |
 | **Shift Size** (after 1-2)                     | `C`: small ↔ normal (from big: back to normal) |
