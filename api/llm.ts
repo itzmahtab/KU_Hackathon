@@ -59,8 +59,13 @@ function sameOrigin(request: Request): boolean {
   const origin = request.headers.get('origin');
   if (!origin) return true;
   try {
-    const host = request.headers.get('x-forwarded-host') ?? new URL(request.url).host;
-    return new URL(origin).host === host;
+    const originHost = new URL(origin).host;
+    const hosts = [
+      request.headers.get('x-forwarded-host'),
+      request.headers.get('host'),
+      new URL(request.url).host,
+    ];
+    return hosts.some((host) => host === originHost);
   } catch {
     return false;
   }
