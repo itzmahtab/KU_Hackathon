@@ -14,6 +14,7 @@ import { LevelSelectScene } from '@/scenes/LevelSelectScene';
 import { PauseScene } from '@/scenes/PauseScene';
 import { ResultScene } from '@/scenes/ResultScene';
 import { installDisplayToggles } from '@/ui/Display';
+import { probeAi } from '@/ai/oracle';
 
 const config: Phaser.Types.Core.GameConfig = {
   type: Phaser.AUTO,
@@ -62,6 +63,9 @@ const config: Phaser.Types.Core.GameConfig = {
 };
 
 const game = new Phaser.Game(config);
+
+// Hosted builds: switch ORACLE online if the host's AI proxy has a key.
+void probeAi();
 
 declare global {
   interface Window {

@@ -8,6 +8,11 @@ export default defineConfig(({ mode }) => {
     // Relative base keeps the build portable: Vercel, Netlify, GitHub Pages,
     // or even opening `dist/index.html` from disk all work.
     base: './',
+    define: {
+      // True only for builds made on Vercel (it sets VERCEL=1), where
+      // api/llm.ts serves the AI proxy. Other hosts never probe it.
+      __AI_PROXY__: JSON.stringify(Boolean(process.env.VERCEL || env.AI_PROXY)),
+    },
     resolve: {
       alias: {
         '@': fileURLToPath(new URL('./src', import.meta.url)),

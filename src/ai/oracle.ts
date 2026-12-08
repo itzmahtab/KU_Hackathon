@@ -13,7 +13,7 @@
  * apply the result only if the scene is still running.
  */
 import { bus } from '@/core/EventBus';
-import { askLines } from '@/ai/client';
+import { aiConfig, askLines } from '@/ai/client';
 import type { OracleStatus } from '@/types';
 
 const CACHE_KEY = 'decodify.oracle.v1';
@@ -34,15 +34,39 @@ function setStatus(next: OracleStatus): void {
   bus.emit('oracle:status', { status: next });
 }
 
+/** Set by `probeAi()` when a hosted proxy (Vercel `api/llm.ts`) says it has a key. */
+let hostedAi = false;
+
 /**
- * Is an AI endpoint configured at all? In a production build there is no
- * dev proxy, so without an explicit `VITE_AI_BASE_URL` we stay offline and
- * make no network request.
+ * Is an AI endpoint available? Dev builds use the Vite proxy; an explicit
+ * `VITE_AI_BASE_URL` counts too. A production build has neither, so it asks
+ * its own host once at boot (`probeAi`) and stays offline until that answers
+ * yes. Builds made anywhere but Vercel skip the probe and make no request.
  */
 export function aiConfigured(): boolean {
   const env = import.meta.env ?? {};
   if (typeof env.VITE_AI_BASE_URL === 'string' && env.VITE_AI_BASE_URL.length > 0) return true;
-  return env.DEV === true;
+  return env.DEV === true || hostedAi;
+}
+
+/** Ask the host whether its AI proxy is configured. Never throws. */
+export async function probeAi(timeoutMs = 3000): Promise<boolean> {
+  if (aiConfigured()) return true;
+  // Only Vercel builds have the proxy; elsewhere a probe would just 404.
+  if (typeof __AI_PROXY__ === 'undefined' || !__AI_PROXY__) return false;
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    const base = aiConfig().baseUrl.replace(/\/+$/, '');
+    const response = await fetch(`${base}/status`, { signal: controller.signal });
+    const data: unknown = response.ok ? await response.json() : null;
+    hostedAi = Boolean(data && (data as { enabled?: unknown }).enabled === true);
+  } catch {
+    hostedAi = false;
+  } finally {
+    clearTimeout(timer);
+  }
+  return hostedAi;
 }
 
 /** Treat model output as untrusted: short, plain, no links or keys. */

@@ -34,3 +34,11 @@ describe('ORACLE (offline-first AI)', () => {
     await expect(bossTaunt(1, 'Fallback taunt')).resolves.toBe('Fallback taunt');
   });
 });
+
+describe('ORACLE on a hosted build', () => {
+  it('probeAi resolves without throwing', async () => {
+    const { probeAi } = await import('@/ai/oracle');
+    // Vitest runs as a dev build, where the dev proxy already counts as AI.
+    await expect(probeAi()).resolves.toBe(true);
+  });
+});
