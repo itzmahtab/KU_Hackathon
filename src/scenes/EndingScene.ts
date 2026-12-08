@@ -7,6 +7,7 @@ import { allLevelIds } from '@/systems/Abilities';
 import { gameState } from '@/systems/GameState';
 import { save } from '@/systems/SaveManager';
 import { sfx } from '@/systems/Sfx';
+import { music } from '@/systems/Music';
 
 interface EndingData {
   score?: number;
@@ -23,6 +24,7 @@ export class EndingScene extends Phaser.Scene {
   }
 
   create(data: EndingData): void {
+    music.play('menu');
     createBackground(this, resolveTheme('lcd'), GAME.WIDTH);
     const cx = GAME.WIDTH / 2;
     const ids = allLevelIds();

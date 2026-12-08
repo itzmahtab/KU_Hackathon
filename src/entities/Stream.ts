@@ -54,6 +54,12 @@ export class Stream extends Phaser.GameObjects.Zone implements Trigger {
   }
 
   onPlayer(player: Ball, time: number): void {
+    // Only when Bit's centre is inside. Brushing the edge (for example while
+    // falling past it next to a wall) used to switch gravity off and made Bit
+    // look stuck to the wall.
+    const left = this.x - this.width / 2;
+    const right = this.x + this.width / 2;
+    if (player.x < left || player.x > right) return;
     player.enterStream(time);
   }
 }

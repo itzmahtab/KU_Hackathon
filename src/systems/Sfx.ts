@@ -200,6 +200,11 @@ class Sfx {
     if (ctx && ctx.state === 'suspended') void ctx.resume().catch(() => undefined);
   };
 
+  /** The shared AudioContext (created on first use), for the music player. */
+  audio(): AudioContext | null {
+    return this.context();
+  }
+
   private context(): AudioContext | null {
     if (this.ctx) return this.ctx;
     if (typeof window === 'undefined') return null;

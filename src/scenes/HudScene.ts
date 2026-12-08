@@ -43,6 +43,7 @@ export class HudScene extends Phaser.Scene {
   private bossText?: Phaser.GameObjects.Text;
   private oracleText!: Phaser.GameObjects.Text;
   private muteText!: Phaser.GameObjects.Text;
+  private assistText?: Phaser.GameObjects.Text;
 
   constructor() {
     super(SCENES.HUD);
@@ -55,6 +56,7 @@ export class HudScene extends Phaser.Scene {
     // Scene instances are reused: drop objects from the previous level.
     this.power = undefined;
     this.wordText = undefined;
+    this.assistText = undefined;
     this.bossBar = undefined;
     this.bossText = undefined;
     this.toastTimer = undefined;
@@ -132,6 +134,7 @@ export class HudScene extends Phaser.Scene {
     this.refreshStats();
     this.refreshWord(false);
     this.refreshMute(sfx.muted);
+    if (gameState.assisted.has(this.levelId)) this.showAssist();
 
     this.unsubscribers.push(
       bus.on('coins:changed', () => this.refreshStats()),
@@ -152,6 +155,7 @@ export class HudScene extends Phaser.Scene {
       }),
       bus.on('oracle:status', ({ status }) => this.setOracle(status)),
       bus.on('sound:muted', ({ muted }) => this.refreshMute(muted)),
+      bus.on('assist:on', () => this.showAssist()),
     );
 
     if (level?.hint) {
@@ -257,6 +261,20 @@ export class HudScene extends Phaser.Scene {
       .setText(label)
       .setColor(status === 'online' ? '#7ef2d0' : '#9fb4cc')
       .setVisible(true);
+  }
+
+  private showAssist(): void {
+    if (this.assistText) return;
+    this.assistText = this.text(GAME.WIDTH - 12, 86, 'ASSIST MODE', '12px', '#7ef2ff', GAME.MONO)
+      .setOrigin(1, 0.5)
+      .setFontStyle('bold');
+    this.tweens.add({
+      targets: this.assistText,
+      alpha: 0.5,
+      duration: 700,
+      yoyo: true,
+      repeat: -1,
+    });
   }
 
   private refreshMute(muted: boolean): void {

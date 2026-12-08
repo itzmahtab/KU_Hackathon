@@ -115,6 +115,7 @@ export interface GameEvents {
   'boss:hp': { hp: number; max: number; phase: number };
   'boss:defeated': Record<string, never>;
   'oracle:status': { status: OracleStatus };
+  'assist:on': { levelId: string };
 }
 
 export type BallSize = 'small' | 'normal' | 'big';
@@ -139,4 +140,8 @@ export interface RunResult {
   rank?: string;
   /** Upgrade unlocked by this clear, if it is new. */
   newUpgrade?: string;
+  /** Finished with the assist cheat on (no rank). */
+  assisted?: boolean;
+  /** Failed tries on this level so far (for the cheat-code hint). */
+  failures?: number;
 }

@@ -8,6 +8,7 @@ import { createGameTextures } from '@/core/textures';
 import { PLAYER_SPEC } from '@/content/player';
 import { save } from '@/systems/SaveManager';
 import { sfx } from '@/systems/Sfx';
+import { music } from '@/systems/Music';
 
 /**
  * Boot: build the generated art and restore tuning, then move on.
@@ -86,6 +87,8 @@ export class TitleScene extends Phaser.Scene {
   create(): void {
     const theme = resolveTheme('lcd');
     createBackground(this, theme, GAME.WIDTH);
+    // Starts once the browser allows audio (first key press or click).
+    music.play('menu');
 
     const centerX = GAME.WIDTH / 2;
 
@@ -162,7 +165,7 @@ export class TitleScene extends Phaser.Scene {
       .text(
         centerX,
         444,
-        '←→ / A D roll   SPACE jump   ↓ drop   ESC pause   M mute   L LCD   F frame   ~ tuning',
+        '←→/AD roll   SPACE jump   ↓ drop   ESC pause   M sound   N music   L LCD   F frame   ~ tuning',
         {
           fontFamily: GAME.MONO,
           fontSize: '13px',

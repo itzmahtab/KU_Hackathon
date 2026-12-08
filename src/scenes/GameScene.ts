@@ -22,13 +22,14 @@ import type { Corruptor } from '@/entities/boss/Corruptor';
 import { Drone } from '@/entities/enemies/Drone';
 import { getLevel, nextLevel } from '@/levels/worlds';
 import { allLevelIds, currentUpgrades, upgradeNames } from '@/systems/Abilities';
-import { gameState } from '@/systems/GameState';
+import { CHEAT_CODE, gameState } from '@/systems/GameState';
 import { input } from '@/systems/InputManager';
 import { LevelManager } from '@/systems/LevelManager';
 import { decodeWord, deathsNear, rankFor } from '@/systems/Progress';
 import { save } from '@/systems/SaveManager';
 import { sfx } from '@/systems/Sfx';
-import { isUpgradeId, type UpgradeId } from '@/systems/Upgrades';
+import { music, type TrackName } from '@/systems/Music';
+import { isUpgradeId, UPGRADES, type UpgradeId } from '@/systems/Upgrades';
 import { TuningPanel } from '@/ui/TuningPanel';
 import type { LevelDef, PowerKind, RunResult, SpawnSpec } from '@/types';
 
@@ -85,6 +86,11 @@ export class GameScene extends Phaser.Scene {
   private code = '';
   private ringTotal = 0;
   private lockedToastAt = 0;
+  /** Last spot Bit stood on solid ground (assist mode returns it here from a pit). */
+  private lastSafe = { x: 0, y: 0 };
+  /** Letters typed so far, to catch the cheat code. */
+  private typed = '';
+  private assistedClear = false;
   /** Last-seen platform positions, so we can compute their per-frame motion. */
   private platformPrev = new Map<MovingPlatform, { x: number; y: number }>();
 
@@ -118,6 +124,8 @@ export class GameScene extends Phaser.Scene {
     this.physics.world.gravity.y = TUNING.gravity;
 
     const theme = resolveTheme(def.theme);
+    const tracks: Record<string, TrackName> = { lcd: 'valley', amber: 'network', alert: 'boss' };
+    music.play(tracks[def.theme ?? ''] ?? 'valley');
     createBackground(this, theme, (def.map[0]?.length ?? 0) * GAME.TILE_SIZE);
 
     this.groups = {
@@ -179,8 +187,11 @@ export class GameScene extends Phaser.Scene {
       score: gameState.score,
     });
 
+    this.lastSafe = { x: spawn.x, y: spawn.y };
     this.bindKeys();
     if (!fresh) this.maybeHint();
+    if (gameState.assisted.has(def.id)) this.applyAssist(false);
+    else if (gameState.cheatUnlocked(def.id)) this.revealCheat();
 
     this.events.once('shutdown', () => {
       this.scene.stop(SCENES.HUD);
@@ -198,11 +209,17 @@ export class GameScene extends Phaser.Scene {
     if (this.finished || this.dying) return;
 
     gameState.levelTimeMs += delta;
+    const body = this.player.body;
+    if (body.blocked.down && !this.player.dead)
+      this.lastSafe = { x: this.player.x, y: this.player.y - 4 };
     this.player.update(time, delta);
     this.carryRiders();
     this.pullWithMagnet(time, delta);
 
-    if (this.player.y > this.level.heightPx + 120) this.killPlayer();
+    if (this.player.y > this.level.heightPx + 120) {
+      if (this.isAssisted()) this.rescueFromPit();
+      else this.killPlayer();
+    }
   }
 
   /* ------------------------------------------------------------- setup */
@@ -262,7 +279,11 @@ export class GameScene extends Phaser.Scene {
     this.physics.add.overlap(player, groups.enemies, (_p, object) =>
       this.handleEnemy(object as Enemy),
     );
-    this.physics.add.overlap(player, groups.hazards, () => this.killPlayer());
+    this.physics.add.overlap(player, groups.hazards, () => {
+      // Assist mode: spikes just bounce you off.
+      if (this.isAssisted()) player.body.setVelocityY(-520);
+      else this.killPlayer();
+    });
     this.physics.add.overlap(player, groups.springs, (_p, object) =>
       this.handleSpring(object as Spring),
     );
@@ -282,7 +303,64 @@ export class GameScene extends Phaser.Scene {
     }
   }
 
+  /* ------------------------------------------------- assist cheat code */
+
+  isAssisted(): boolean {
+    return gameState.assisted.has(this.levelDef.id);
+  }
+
+  /** After 5 failed tries, ORACLE tells the player the code. */
+  private revealCheat(): void {
+    this.time.delayedCall(900, () =>
+      bus.emit('toast', {
+        text: `ORACLE: ${gameState.failures[this.levelDef.id]} tries... Type the cheat code  ${CHEAT_CODE.split('').join(' ')}  for ASSIST MODE.`,
+      }),
+    );
+  }
+
+  /** Watch typed letters for the cheat code (only once it is revealed). */
+  private onTyped(event: KeyboardEvent): void {
+    if (!/^Key[A-Z]$/.test(event.code)) return;
+    this.typed = (this.typed + event.code.slice(3)).slice(-CHEAT_CODE.length);
+    if (this.typed !== CHEAT_CODE) return;
+    this.typed = '';
+    if (this.isAssisted()) return;
+    if (!gameState.cheatUnlocked(this.levelDef.id)) {
+      bus.emit('toast', { text: 'ORACLE: that code is locked. Keep trying first.' });
+      return;
+    }
+    gameState.assisted.add(this.levelDef.id);
+    this.applyAssist(true);
+  }
+
+  /**
+   * Assist mode: every ability, full hearts, invincible to hits and spikes,
+   * and a pit returns you to solid ground. The level still has to be
+   * decoded, and the result is marked ASSISTED instead of ranked.
+   */
+  private applyAssist(announce: boolean): void {
+    for (const id of Object.keys(UPGRADES)) this.player.upgrades.add(id as UpgradeId);
+    this.player.shield = true;
+    gameState.maxLives = Math.max(gameState.maxLives, 4);
+    while (gameState.lives < gameState.maxLives) gameState.gainLife(gameState.maxLives);
+    bus.emit('assist:on', { levelId: this.levelDef.id });
+    if (!announce) return;
+    sfx.play('powerup');
+    this.cameras.main.flash(250, 126, 242, 255);
+    this.burstAt(this.player.x, this.player.y, 0x7ef2ff, 20);
+    bus.emit('toast', {
+      text: 'ASSIST MODE ON: invincible, every ability, pits send you back. Go decode it!',
+    });
+  }
+
+  private rescueFromPit(): void {
+    this.player.body.reset(this.lastSafe.x, this.lastSafe.y);
+    this.cameras.main.flash(120, 126, 242, 255);
+    sfx.play('checkpoint');
+  }
+
   private bindKeys(): void {
+    this.input.keyboard?.on('keydown', (event: KeyboardEvent) => this.onTyped(event));
     this.input.keyboard?.on('keydown-ESC', () => this.requestPause());
     this.input.keyboard?.on('keydown-P', () => this.requestPause());
     this.input.keyboard?.on('keydown-R', () => {
@@ -357,6 +435,10 @@ export class GameScene extends Phaser.Scene {
     const player = this.player;
     const time = this.time.now;
     if (this.dying || this.finished || player.dead || player.isInvulnerable(time)) return;
+    if (this.isAssisted()) {
+      this.burstAt(player.x, player.y, 0x7ef2ff, 6);
+      return;
+    }
     if (player.consumeShield(time)) {
       sfx.play('powerup');
       this.burstAt(player.x, player.y, 0x7ef2ff, 12);
@@ -565,13 +647,16 @@ export class GameScene extends Phaser.Scene {
     const def = this.levelDef;
     const next = nextLevel(def.id);
     const wasUnlocked = next ? save.isUnlocked(next.id) : true;
-    const rank = rankFor(gameState.levelTimeMs, gameState.deaths, def.par);
+    const assisted = this.isAssisted();
+    // An assisted clear counts as cleared, but earns no rank or best time.
+    const rank = assisted ? undefined : rankFor(gameState.levelTimeMs, gameState.deaths, def.par);
     save.recordBest(def.id, {
       coins: gameState.levelCoins,
       score: gameState.score,
-      timeMs: Math.round(gameState.levelTimeMs),
-      rank,
+      ...(assisted ? {} : { timeMs: Math.round(gameState.levelTimeMs), rank }),
     });
+    gameState.levelBeaten(def.id);
+    this.assistedClear = assisted;
     if (next) save.unlock(next.id);
     const newUpgrade = !wasUnlocked && isUpgradeId(def.upgrade) ? def.upgrade : undefined;
 
@@ -604,6 +689,8 @@ export class GameScene extends Phaser.Scene {
       timeMs: Math.round(gameState.levelTimeMs),
       rank,
       newUpgrade,
+      assisted: outcome === 'complete' ? this.assistedClear : undefined,
+      failures: gameState.failures[this.levelDef.id] ?? 0,
     };
 
     this.scene.stop(SCENES.HUD);

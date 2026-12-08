@@ -1,5 +1,10 @@
 import { bus } from '@/core/EventBus';
 
+/** Failed tries before ORACLE reveals the assist cheat code. */
+export const CHEAT_AFTER = 5;
+/** The cheat code. Only letters that are not game keys. */
+export const CHEAT_CODE = 'BYTE';
+
 /** What a checkpoint remembers, so a death sends you back to it. */
 export interface CheckpointState {
   levelId: string;
@@ -41,6 +46,13 @@ class GameState {
   /** Coins (tile key "x,y") collected in the current attempt. */
   coinKeys = new Set<string>();
   checkpoint?: CheckpointState;
+  /**
+   * Failed tries per level (deaths), kept across game overs for the whole
+   * session. After CHEAT_AFTER failures ORACLE reveals the assist cheat code.
+   */
+  failures: Record<string, number> = {};
+  /** Levels where the assist cheat is on. Cleared when the level is beaten. */
+  assisted = new Set<string>();
 
   /** Coins and score when the level was entered. */
   private levelStart = { coins: 0, score: 0 };
@@ -130,9 +142,21 @@ class GameState {
     bus.emit('lives:changed', { lives: this.lives });
   }
 
+  /** Has this level been failed often enough to reveal the cheat code? */
+  cheatUnlocked(levelId = this.currentLevelId): boolean {
+    return (this.failures[levelId] ?? 0) >= CHEAT_AFTER;
+  }
+
+  /** The level was beaten: forget its failures and assist. */
+  levelBeaten(levelId: string): void {
+    delete this.failures[levelId];
+    this.assisted.delete(levelId);
+  }
+
   /** Count a death in the current level, and where it happened. */
   addDeath(x?: number): void {
     this.deaths += 1;
+    this.failures[this.currentLevelId] = (this.failures[this.currentLevelId] ?? 0) + 1;
     if (x !== undefined) this.deathSpots = [...this.deathSpots, x].slice(-8);
   }
 

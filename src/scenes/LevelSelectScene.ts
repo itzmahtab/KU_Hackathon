@@ -8,6 +8,7 @@ import { save } from '@/systems/SaveManager';
 import { gameState } from '@/systems/GameState';
 import { formatTime } from '@/systems/Progress';
 import { sfx } from '@/systems/Sfx';
+import { music } from '@/systems/Music';
 import { UPGRADES } from '@/systems/Upgrades';
 import type { LevelDef } from '@/types';
 
@@ -37,6 +38,7 @@ export class LevelSelectScene extends Phaser.Scene {
   }
 
   create(): void {
+    music.play('menu');
     this.cards = [];
     const theme = resolveTheme('lcd');
     createBackground(this, theme, GAME.WIDTH);

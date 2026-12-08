@@ -3,7 +3,7 @@ import { DEPTH, GAME, SCENES } from '@/config/game';
 import { bus } from '@/core/EventBus';
 import { getLevel, nextLevel } from '@/levels/worlds';
 import { currentMaxLives } from '@/systems/Abilities';
-import { gameState } from '@/systems/GameState';
+import { CHEAT_CODE, CHEAT_AFTER, gameState } from '@/systems/GameState';
 import { formatTime } from '@/systems/Progress';
 import { save } from '@/systems/SaveManager';
 import { sfx } from '@/systems/Sfx';
@@ -70,7 +70,7 @@ export class ResultScene extends Phaser.Scene {
       `Deaths            ${data.deaths}`,
       ...(complete ? [`Lives remaining   ${data.lives}`] : []),
     ];
-    const statsX = complete && data.rank ? GAME.WIDTH / 2 - 70 : GAME.WIDTH / 2;
+    const statsX = complete && (data.rank || data.assisted) ? GAME.WIDTH / 2 - 70 : GAME.WIDTH / 2;
     this.add
       .text(statsX, 140, lines.join('\n'), {
         fontFamily: GAME.MONO,
@@ -80,6 +80,37 @@ export class ResultScene extends Phaser.Scene {
       })
       .setOrigin(0.5, 0)
       .setDepth(DEPTH.overlay);
+
+    if (complete && data.assisted) {
+      this.add
+        .text(GAME.WIDTH / 2 + 170, 190, 'ASSISTED', {
+          fontFamily: GAME.FONT,
+          fontSize: '26px',
+          fontStyle: 'bold',
+          color: '#7ef2ff',
+          stroke: '#0b1220',
+          strokeThickness: 6,
+        })
+        .setOrigin(0.5)
+        .setDepth(DEPTH.overlay);
+    }
+
+    // Game over after many tries: tell the player about the cheat code.
+    if (!complete) {
+      const tries = data.failures ?? 0;
+      const text =
+        tries >= CHEAT_AFTER
+          ? `ORACLE: ${tries} tries. In the level, type  ${CHEAT_CODE}  for ASSIST MODE.`
+          : `ORACLE: fail ${CHEAT_AFTER - tries} more time${CHEAT_AFTER - tries === 1 ? '' : 's'} here and I will share a cheat code.`;
+      this.add
+        .text(GAME.WIDTH / 2, 300, text, {
+          fontFamily: GAME.MONO,
+          fontSize: '13px',
+          color: tries >= CHEAT_AFTER ? '#ffd166' : '#9fb4cc',
+        })
+        .setOrigin(0.5)
+        .setDepth(DEPTH.overlay);
+    }
 
     if (complete && data.rank) {
       const rank = this.add

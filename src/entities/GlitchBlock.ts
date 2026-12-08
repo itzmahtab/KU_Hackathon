@@ -44,6 +44,26 @@ export class GlitchBlock extends Phaser.Physics.Arcade.Image {
     });
   }
 
+  /** Come back, but never inside Bit: that would trap it. Retry shortly. */
+  private restore(): void {
+    if (!this.active) return;
+    const player = (this.scene as GameScene).player;
+    const pb = player?.body;
+    const half = 16;
+    const overlaps =
+      pb &&
+      pb.right > this.x - half &&
+      pb.left < this.x + half &&
+      pb.bottom > this.y - half &&
+      pb.top < this.y + half;
+    if (overlaps) {
+      this.scene.time.delayedCall(150, () => this.restore());
+      return;
+    }
+    this.body.enable = true;
+    this.setAlpha(1);
+  }
+
   private cycle(): void {
     if (!this.active) return;
     const scene = this.scene;
@@ -52,11 +72,7 @@ export class GlitchBlock extends Phaser.Physics.Arcade.Image {
       if (!this.active) return;
       this.body.enable = false;
       this.setAlpha(0.12);
-      scene.time.delayedCall(2000, () => {
-        if (!this.active) return;
-        this.body.enable = true;
-        this.setAlpha(1);
-      });
+      scene.time.delayedCall(2000, () => this.restore());
     });
   }
 }

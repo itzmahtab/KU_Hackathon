@@ -159,6 +159,7 @@ export class Ball extends Player {
 
     const body = this.body;
     const dt = Math.min(delta, 40) / 1000;
+    this.unstick();
     if (this.pendingSize) {
       const next = this.pendingSize;
       this.pendingSize = undefined;
@@ -320,6 +321,23 @@ export class Ball extends Player {
       level.kindAtWorld(this.body.left + 2, below) === 'oneway' ||
       level.kindAtWorld(this.body.right - 2, below) === 'oneway'
     );
+  }
+
+  /**
+   * Safety net: if Bit's centre ever ends up inside a solid tile (a block
+   * reappearing, a size change against a wall…), lift it to the first free
+   * spot above so it can never be stuck in a wall.
+   */
+  private unstick(): void {
+    const level = this.gameScene.level;
+    if (!level.isSolidAt(this.x, this.y)) return;
+    for (let step = 1; step <= 4; step++) {
+      const y = this.y - step * 32;
+      if (!level.isSolidAt(this.x, y) && !level.isSolidAt(this.x, y - this.body.height / 2)) {
+        this.body.reset(this.x, y);
+        return;
+      }
+    }
   }
 
   private hasRoomToGrow(grow: number): boolean {
