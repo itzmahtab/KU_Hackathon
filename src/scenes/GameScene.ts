@@ -5,21 +5,32 @@ import { resolveTheme } from '@/config/theme';
 import { createBackground } from '@/core/background';
 import { bus } from '@/core/EventBus';
 import { TEX } from '@/core/textures';
+import { oracleHint } from '@/ai/oracle';
 import { createPlayer } from '@/content/player';
+import { POWER_MS, type Ball } from '@/entities/Ball';
+import { POWER_LOOK } from '@/entities/PowerCapsule';
+import { Ring } from '@/entities/Ring';
 import type { Coin } from '@/entities/Coin';
+import type { CrackedBlock } from '@/entities/CrackedBlock';
 import type { Enemy } from '@/entities/Enemy';
 import type { MovingPlatform } from '@/entities/MovingPlatform';
 import type { Npc } from '@/entities/Npc';
-import type { Player } from '@/entities/Player';
 import type { Spring } from '@/entities/Spring';
+import type { Trigger } from '@/entities/Trigger';
+import type { Bomb } from '@/entities/boss/Bomb';
+import type { Corruptor } from '@/entities/boss/Corruptor';
+import { Drone } from '@/entities/enemies/Drone';
 import { getLevel, nextLevel } from '@/levels/worlds';
+import { allLevelIds, currentUpgrades, upgradeNames } from '@/systems/Abilities';
 import { gameState } from '@/systems/GameState';
 import { input } from '@/systems/InputManager';
 import { LevelManager } from '@/systems/LevelManager';
+import { decodeWord, deathsNear, rankFor } from '@/systems/Progress';
 import { save } from '@/systems/SaveManager';
 import { sfx } from '@/systems/Sfx';
+import { isUpgradeId, type UpgradeId } from '@/systems/Upgrades';
 import { TuningPanel } from '@/ui/TuningPanel';
-import type { LevelDef, RunResult } from '@/types';
+import type { LevelDef, PowerKind, RunResult, SpawnSpec } from '@/types';
 
 export interface WorldGroups {
   coins: Phaser.Physics.Arcade.Group;
@@ -28,6 +39,14 @@ export interface WorldGroups {
   springs: Phaser.Physics.Arcade.StaticGroup;
   hazards: Phaser.Physics.Arcade.StaticGroup;
   platforms: Phaser.Physics.Arcade.Group;
+  /** Rings, checkpoints, pads, streams, gems, power-ups, boss attacks. */
+  triggers: Phaser.Physics.Arcade.Group;
+  /** Boss bombs (they fall). */
+  projectiles: Phaser.Physics.Arcade.Group;
+  /** Cracked blocks: solid until slammed. */
+  breakables: Phaser.Physics.Arcade.StaticGroup;
+  /** Glitch blocks: solid, but blink out in the boss fight. */
+  glitches: Phaser.Physics.Arcade.StaticGroup;
 }
 
 interface GameSceneData {
@@ -35,27 +54,37 @@ interface GameSceneData {
   /**
    * True when this is another attempt at the same level (death, R, or
    * Restart in the pause menu). Coins and score roll back to the start of
-   * the attempt instead of carrying over.
+   * the attempt (or the last checkpoint) instead of carrying over.
    */
   retry?: boolean;
 }
 
+/** Gems needed for the extra heart in the boss fight. */
+const GEMS_FOR_BOSS_HEART = 3;
+/** Gems needed for ORACLE's boss tip. */
+const GEMS_FOR_ORACLE_TIP = 5;
+
 /**
  * The level scene: builds the world, owns the player, and resolves every
- * interaction (collect, stomp, hurt, bounce, finish).
+ * interaction (collect, stomp, hurt, bounce, decode, finish).
  *
- * Deliberately flat — you can read it top to bottom. Systems live in
- * `src/systems` so this file stays about *rules*, not plumbing.
+ * Systems live in `src/systems` so this file stays about *rules*, not
+ * plumbing. Most new objects are `Trigger`s and need no code here.
  */
 export class GameScene extends Phaser.Scene {
   groups!: WorldGroups;
   level!: LevelManager;
-  player!: Player;
+  player!: Ball;
   levelDef!: LevelDef;
+  boss?: Corruptor;
 
   private finished = false;
   private dying = false;
   private tuning?: TuningPanel;
+  private upgrades: Set<UpgradeId> = new Set();
+  private code = '';
+  private ringTotal = 0;
+  private lockedToastAt = 0;
   /** Last-seen platform positions, so we can compute their per-frame motion. */
   private platformPrev = new Map<MovingPlatform, { x: number; y: number }>();
 
@@ -74,9 +103,16 @@ export class GameScene extends Phaser.Scene {
     this.levelDef = def;
     this.finished = false;
     this.dying = false;
+    this.boss = undefined;
     this.platformPrev.clear();
-    if (data.retry && gameState.currentLevelId === def.id) gameState.retryLevel();
-    else gameState.startLevel(def.id);
+    this.physics.world.resume();
+    this.upgrades = currentUpgrades();
+    this.code = (def.code ?? '').toUpperCase();
+    this.ringTotal = (def.objects ?? []).filter((o) => o.type === 'ring').length;
+
+    const fresh = !(data.retry && gameState.currentLevelId === def.id);
+    if (fresh) gameState.startLevel(def.id);
+    else gameState.retryLevel();
     input.clearTransient();
 
     this.physics.world.gravity.y = TUNING.gravity;
@@ -91,14 +127,42 @@ export class GameScene extends Phaser.Scene {
       springs: this.physics.add.staticGroup(),
       hazards: this.physics.add.staticGroup(),
       platforms: this.physics.add.group({ allowGravity: false }),
+      triggers: this.physics.add.group({ allowGravity: false }),
+      projectiles: this.physics.add.group(),
+      breakables: this.physics.add.staticGroup(),
+      glitches: this.physics.add.staticGroup(),
     };
 
-    this.level = new LevelManager(this, def);
+    this.level = new LevelManager(this, def, (spec) => this.shouldSpawn(spec));
+    // A Corruptor registers itself as `this.boss` while the level builds.
     this.level.build();
 
-    const spawn = this.level.tileToWorld(def.playerStart.x, def.playerStart.y);
-    this.player = createPlayer(this, spawn.x, spawn.y);
+    const cp = gameState.checkpoint;
+    const spawn =
+      cp && cp.levelId === def.id
+        ? { x: cp.x, y: cp.y }
+        : this.level.tileToWorld(def.playerStart.x, def.playerStart.y);
+    this.player = createPlayer(this, spawn.x, spawn.y, this.upgrades);
+    const ids = allLevelIds();
+    this.player.golden = save.gemCount(ids) >= ids.length && ids.length > 0;
 
+    // Root Gem rewards in the boss fight: 3 gems = +1 heart, 5 = an ORACLE tip.
+    const gems = save.gemCount(ids);
+    if (fresh && this.boss && gems >= GEMS_FOR_BOSS_HEART) {
+      gameState.gainLife(gameState.maxLives + 1);
+      this.time.delayedCall(1200, () =>
+        bus.emit('toast', { text: '◆ Root Gem bonus: +1 heart for this fight' }),
+      );
+    }
+    if (fresh && this.boss && gems >= GEMS_FOR_ORACLE_TIP) {
+      this.time.delayedCall(6500, () =>
+        bus.emit('toast', {
+          text: 'ORACLE (◆5): its core only opens after a crash. Slam it for double damage.',
+        }),
+      );
+    }
+
+    this.refreshGate(true);
     this.setupCamera();
     this.setupCollisions();
 
@@ -109,13 +173,14 @@ export class GameScene extends Phaser.Scene {
     bus.emit('level:started', {
       levelId: def.id,
       name: def.name,
-      hint: def.hint,
+      hint: fresh ? def.hint : undefined,
       lives: gameState.lives,
       coins: gameState.coins,
       score: gameState.score,
     });
 
     this.bindKeys();
+    if (!fresh) this.maybeHint();
 
     this.events.once('shutdown', () => {
       this.scene.stop(SCENES.HUD);
@@ -132,13 +197,24 @@ export class GameScene extends Phaser.Scene {
 
     if (this.finished || this.dying) return;
 
+    gameState.levelTimeMs += delta;
     this.player.update(time, delta);
     this.carryRiders();
+    this.pullWithMagnet(time, delta);
 
     if (this.player.y > this.level.heightPx + 120) this.killPlayer();
   }
 
   /* ------------------------------------------------------------- setup */
+
+  /** Skip what a checkpoint already collected, and a boss already beaten. */
+  private shouldSpawn(spec: SpawnSpec): boolean {
+    const key = `${spec.x},${spec.y}`;
+    if (spec.type === 'coin' && gameState.coinKeys.has(key)) return false;
+    if (spec.type === 'ring' && gameState.rings.has(Number(spec.index))) return false;
+    if (spec.type === 'boss.corruptor' && gameState.checkpoint?.bossHp === 0) return false;
+    return true;
+  }
 
   private setupCamera(): void {
     const cam = this.cameras.main;
@@ -149,45 +225,60 @@ export class GameScene extends Phaser.Scene {
   }
 
   private setupCollisions(): void {
-    this.physics.add.collider(this.player, this.level.solids);
+    const player = this.player;
+    const groups = this.groups;
+
+    this.physics.add.collider(player, this.level.solids);
     // Holding ↓/S on a one-way platform drops through it (starter bug B13).
     this.physics.add.collider(
-      this.player,
+      player,
       this.level.oneways,
       undefined,
-      () => !this.player.isDropping(this.time.now),
+      () => !player.isDropping(this.time.now),
     );
-    this.physics.add.collider(this.player, this.groups.platforms);
+    this.physics.add.collider(player, groups.platforms);
+    this.physics.add.collider(player, groups.glitches);
+    this.physics.add.collider(player, groups.breakables, undefined, (_p, block) =>
+      this.processBreakable(block as CrackedBlock),
+    );
 
-    this.physics.add.collider(this.groups.enemies, this.level.solids);
-    this.physics.add.collider(this.groups.enemies, this.level.oneways);
-    this.physics.add.collider(this.groups.enemies, this.groups.platforms);
-    this.physics.add.collider(this.groups.enemies, this.groups.enemies);
+    for (const solid of [this.level.solids, this.level.oneways, groups.platforms]) {
+      this.physics.add.collider(groups.enemies, solid);
+    }
+    this.physics.add.collider(groups.enemies, groups.breakables);
+    this.physics.add.collider(groups.enemies, groups.glitches);
+    this.physics.add.collider(groups.enemies, groups.enemies);
 
-    this.physics.add.overlap(this.player, this.groups.coins, (_p, object) => {
-      this.handleCoin(object as Coin);
-    });
+    for (const surface of [
+      this.level.solids,
+      this.level.oneways,
+      groups.breakables,
+      groups.glitches,
+    ]) {
+      this.physics.add.collider(groups.projectiles, surface, (bomb) => (bomb as Bomb).pop());
+    }
 
-    this.physics.add.overlap(this.player, this.groups.enemies, (_p, object) => {
-      this.handleEnemy(object as Enemy);
-    });
-
-    this.physics.add.overlap(this.player, this.groups.hazards, () => {
-      this.killPlayer();
-    });
-
-    this.physics.add.overlap(this.player, this.groups.springs, (_p, object) => {
-      this.handleSpring(object as Spring);
-    });
-
-    this.physics.add.overlap(this.player, this.groups.npcs, (_p, object) => {
+    this.physics.add.overlap(player, groups.coins, (_p, object) => this.handleCoin(object as Coin));
+    this.physics.add.overlap(player, groups.enemies, (_p, object) =>
+      this.handleEnemy(object as Enemy),
+    );
+    this.physics.add.overlap(player, groups.hazards, () => this.killPlayer());
+    this.physics.add.overlap(player, groups.springs, (_p, object) =>
+      this.handleSpring(object as Spring),
+    );
+    this.physics.add.overlap(player, groups.npcs, (_p, object) => {
       (object as Npc).talk(this.time.now);
+    });
+    this.physics.add.overlap(player, groups.triggers, (_p, object) => {
+      if (!this.dying && !this.finished)
+        (object as unknown as Trigger).onPlayer(player, this.time.now);
+    });
+    this.physics.add.overlap(player, groups.projectiles, (_p, object) => {
+      if (!this.dying && !this.finished) (object as Bomb).onPlayer(player, this.time.now);
     });
 
     if (this.level.goal) {
-      this.physics.add.overlap(this.player, this.level.goal, () => {
-        this.completeLevel();
-      });
+      this.physics.add.overlap(player, this.level.goal, () => this.tryComplete());
     }
   }
 
@@ -208,36 +299,31 @@ export class GameScene extends Phaser.Scene {
 
   private handleCoin(coin: Coin): void {
     if (!coin.collect()) return;
-    gameState.addCoin();
+    gameState.addCoin(coin.getData('spawnKey') as string | undefined);
     sfx.play('coin');
-    this.burst(coin.x, coin.y, 0xffd166, 6);
+    this.burstAt(coin.x, coin.y, 0xffd166, 6);
   }
 
   private handleEnemy(enemy: Enemy): void {
-    if (!enemy.alive) return;
+    if (!enemy.alive || this.dying || this.finished) return;
 
     const player = this.player;
-    const stomping = player.body.velocity.y > 40 && player.body.bottom <= enemy.body.top + 18;
+    const stomping =
+      player.isSlamming() ||
+      (player.body.velocity.y > 40 && player.body.bottom <= enemy.body.top + 18);
 
     if (stomping) {
       enemy.kill();
-      player.bounce();
+      if (!player.isSlamming()) player.bounce();
       sfx.play('stomp');
       gameState.addScore(enemy.points);
-      this.burst(enemy.x, enemy.y, 0x9a6cff, 8);
+      this.burstAt(enemy.x, enemy.y, 0x9a6cff, 8);
+      this.hitstop(40);
       this.cameras.main.shake(70, 0.0035);
       return;
     }
 
-    if (!player.hurt(enemy.x, this.time.now)) return;
-    this.burst(player.x, player.y, 0xff6b6b, 5);
-    if (gameState.loseLife()) {
-      sfx.play('hurt');
-      return;
-    }
-    // Last heart lost to an enemy: die properly instead of keeping control
-    // for a moment (starter bug B6). The life is already spent.
-    this.killPlayer(false);
+    this.hurtPlayer(enemy.x);
   }
 
   private handleSpring(spring: Spring): void {
@@ -247,10 +333,196 @@ export class GameScene extends Phaser.Scene {
     spring.trigger();
     player.springBounce();
     sfx.play('spring');
-    this.burst(spring.x, spring.y - 8, 0xff8ba5, 6);
+    this.burstAt(spring.x, spring.y - 8, 0xff8ba5, 6);
   }
 
-  /* ------------------------------------------------------------- state */
+  /** Cracked blocks break under a slam (or big Bit landing hard). */
+  private processBreakable(block: CrackedBlock): boolean {
+    if (!block.body?.enable) return false;
+    const player = this.player;
+    const fromAbove = player.body.bottom <= block.body.top + 14;
+    const heavy = player.isSlamming() || (player.size === 'big' && player.body.velocity.y > 420);
+    if (fromAbove && heavy) {
+      block.shatter();
+      return false;
+    }
+    return true;
+  }
+
+  /**
+   * Bit takes a hit from something (enemy, bomb, shockwave, boss).
+   * A shield absorbs it; the last heart ends in a proper death (bug B6).
+   */
+  hurtPlayer(fromX: number): void {
+    const player = this.player;
+    const time = this.time.now;
+    if (this.dying || this.finished || player.dead || player.isInvulnerable(time)) return;
+    if (player.consumeShield(time)) {
+      sfx.play('powerup');
+      this.burstAt(player.x, player.y, 0x7ef2ff, 12);
+      bus.emit('toast', { text: 'Shield absorbed the hit' });
+      return;
+    }
+    if (!player.hurt(fromX, time)) return;
+    this.burstAt(player.x, player.y, 0xff6b6b, 5);
+    if (gameState.loseLife()) {
+      sfx.play('hurt');
+      return;
+    }
+    this.killPlayer(false);
+  }
+
+  /** A Ground Slam landed: shake, and knock out enemies nearby. */
+  onSlam(player: Ball): void {
+    sfx.play('slam');
+    this.cameras.main.shake(120, 0.008);
+    this.dust(player.x, player.body.bottom);
+    this.hitstop(50);
+    for (const child of this.groups.enemies.getChildren()) {
+      const enemy = child as Enemy;
+      if (!enemy.alive) continue;
+      if (Math.abs(enemy.x - player.x) < 100 && Math.abs(enemy.y - player.y) < 60) {
+        enemy.kill();
+        gameState.addScore(enemy.points);
+        this.burstAt(enemy.x, enemy.y, 0x9a6cff, 8);
+      }
+    }
+  }
+
+  /* ------------------------------------------------- decoding + gate */
+
+  collectRing(ring: Ring): void {
+    gameState.rings.add(ring.index);
+    gameState.addScore(50);
+    sfx.play('ring');
+    this.burstAt(ring.x, ring.y, 0x7ef2d0, 10);
+    const word = decodeWord(this.code, gameState.rings);
+    bus.emit('ring:collected', {
+      index: ring.index,
+      letter: ring.letter,
+      collected: gameState.rings.size,
+      total: this.ringTotal,
+      word,
+    });
+    this.refreshGate(false);
+  }
+
+  /** Lock or unlock the Cipher Gate from the rings and the boss. */
+  private refreshGate(initial: boolean): void {
+    const goal = this.level.goal;
+    if (!goal) return;
+    const spec = (this.levelDef.objects ?? []).find((o) => o.type === 'goal');
+    if (spec?.locked !== true) return;
+
+    const bossAlive = this.boss?.alive === true;
+    const ringsLeft = this.ringTotal > 0 && gameState.rings.size < this.ringTotal;
+    if (bossAlive) {
+      goal.lock('DEFEAT THE CORRUPTOR');
+    } else if (ringsLeft) {
+      goal.lock(`DECODE ${gameState.rings.size}/${this.ringTotal}`);
+    } else if (goal.locked || initial) {
+      const wasLocked = goal.locked;
+      goal.unlock();
+      if (wasLocked && !initial) {
+        sfx.play('gate');
+        this.cameras.main.flash(160, 126, 242, 208);
+        bus.emit('gate:opened', {});
+        bus.emit('toast', { text: `"${this.code}" DECODED. The Cipher Gate is open!` });
+      }
+    }
+  }
+
+  reachCheckpoint(x: number, y: number): void {
+    gameState.reachCheckpoint(x, y, this.boss?.alive ? this.boss.hp : undefined);
+    sfx.play('checkpoint');
+    this.burstAt(x, y, 0x7ef2d0, 10);
+    bus.emit('checkpoint:reached', { x, y });
+    bus.emit('toast', { text: 'Checkpoint saved' });
+  }
+
+  givePower(kind: PowerKind, x: number, y: number): void {
+    this.player.applyPower(kind, this.time.now);
+    sfx.play('powerup');
+    this.burstAt(x, y, POWER_LOOK[kind].tint, 12);
+    bus.emit('powerup:started', { kind, ms: POWER_MS[kind] });
+    bus.emit('toast', { text: `${POWER_LOOK[kind].name}!` });
+    if (POWER_MS[kind] > 0) {
+      this.time.delayedCall(POWER_MS[kind], () => bus.emit('powerup:ended', { kind }));
+    }
+  }
+
+  /* -------------------------------------------------------------- boss */
+
+  bossPhaseChanged(phase: number, hp: number): void {
+    const start = this.level.tileToWorld(this.levelDef.playerStart.x, this.levelDef.playerStart.y);
+    gameState.reachCheckpoint(start.x, start.y, hp);
+    bus.emit('toast', { text: `PHASE ${phase}  ·  checkpoint saved` });
+    if (phase === 2) {
+      // Two drones join the fight.
+      const w = this.level.widthPx;
+      new Drone(this, w * 0.25, 200, 4, 0, 90);
+      new Drone(this, w * 0.75, 200, -4, 0, 90);
+    }
+  }
+
+  bossDefeated(): void {
+    const start = this.level.tileToWorld(this.levelDef.playerStart.x, this.levelDef.playerStart.y);
+    gameState.reachCheckpoint(start.x, start.y, 0);
+    gameState.addScore(5000);
+    this.groups.projectiles.clear(true, true);
+    this.time.delayedCall(1700, () => {
+      if (this.finished) return;
+      this.refreshGate(false);
+    });
+  }
+
+  /* ---------------------------------------------------------- ending */
+
+  private tryComplete(): void {
+    const goal = this.level.goal;
+    if (goal?.locked) {
+      if (this.time.now - this.lockedToastAt > 2500) {
+        this.lockedToastAt = this.time.now;
+        sfx.play('select');
+        bus.emit('toast', {
+          text: this.boss?.alive
+            ? 'The gate is sealed while The Corruptor lives.'
+            : `Locked: decode the word first (${gameState.rings.size}/${this.ringTotal} rings).`,
+        });
+      }
+      return;
+    }
+    this.completeLevel();
+  }
+
+  /** Every attempt after the first checks whether a hint would help. */
+  private maybeHint(): void {
+    const spots = gameState.deathSpots;
+    const last = spots[spots.length - 1];
+    if (last === undefined) return;
+    const near = deathsNear(spots, last);
+    if (near < 3 || near % 3 !== 0) return;
+
+    const def = this.levelDef;
+    const hints = def.hints?.length ? def.hints : ['Take it slow. Watch the pattern, then move.'];
+    const fallback = hints[(Math.floor(near / 3) - 1) % hints.length];
+    void oracleHint(
+      {
+        levelId: def.id,
+        levelName: def.name,
+        deaths: gameState.deaths,
+        seconds: Math.round(gameState.levelTimeMs / 1000),
+        wordLength: this.code.length,
+        upgrades: upgradeNames(this.upgrades),
+      },
+      `They died ${near} times around x=${Math.round(last / GAME.TILE_SIZE)} tiles.`,
+      fallback,
+    ).then((text) => {
+      if (this.scene.isActive() && this.levelDef === def) {
+        bus.emit('toast', { text: `ORACLE: ${text}` });
+      }
+    });
+  }
 
   /**
    * @param costLife false when the caller has already taken the life (an
@@ -261,10 +533,16 @@ export class GameScene extends Phaser.Scene {
     this.dying = true;
 
     this.player.kill();
-    gameState.addDeath();
+    gameState.addDeath(this.player.x);
     const alive = costLife ? gameState.loseLife() : gameState.lives > 0;
     sfx.play('die');
     this.cameras.main.shake(140, 0.009);
+    bus.emit('player:died', {
+      levelId: this.levelDef.id,
+      x: this.player.x,
+      y: this.player.y,
+      deaths: gameState.deaths,
+    });
 
     this.time.delayedCall(780, () => {
       if (alive) this.scene.restart({ levelId: this.levelDef.id, retry: true });
@@ -284,29 +562,34 @@ export class GameScene extends Phaser.Scene {
     this.player.body.setVelocity(0, 0);
     this.player.body.enable = false;
 
-    save.recordBest(this.levelDef.id, {
+    const def = this.levelDef;
+    const next = nextLevel(def.id);
+    const wasUnlocked = next ? save.isUnlocked(next.id) : true;
+    const rank = rankFor(gameState.levelTimeMs, gameState.deaths, def.par);
+    save.recordBest(def.id, {
       coins: gameState.levelCoins,
       score: gameState.score,
+      timeMs: Math.round(gameState.levelTimeMs),
+      rank,
     });
-
-    const next = nextLevel(this.levelDef.id);
     if (next) save.unlock(next.id);
+    const newUpgrade = !wasUnlocked && isUpgradeId(def.upgrade) ? def.upgrade : undefined;
 
     bus.emit('level:complete', {
-      levelId: this.levelDef.id,
+      levelId: def.id,
       coins: gameState.levelCoins,
       score: gameState.score,
       lives: gameState.lives,
     });
 
     sfx.play('jingle');
-    this.burst(this.player.x, this.player.y - 24, 0x7ef2d0, 18);
+    this.burstAt(this.player.x, this.player.y - 24, 0x7ef2d0, 18);
     this.cameras.main.flash(180, 255, 255, 255);
 
-    this.time.delayedCall(550, () => this.finishRun('complete'));
+    this.time.delayedCall(550, () => this.finishRun('complete', rank, newUpgrade));
   }
 
-  private finishRun(outcome: RunResult['outcome']): void {
+  private finishRun(outcome: RunResult['outcome'], rank?: string, newUpgrade?: string): void {
     if (this.finished && outcome === 'gameover') return;
     this.finished = true;
 
@@ -318,6 +601,9 @@ export class GameScene extends Phaser.Scene {
       score: gameState.score,
       lives: outcome === 'gameover' ? 0 : gameState.lives,
       deaths: gameState.deaths,
+      timeMs: Math.round(gameState.levelTimeMs),
+      rank,
+      newUpgrade,
     };
 
     this.scene.stop(SCENES.HUD);
@@ -361,7 +647,8 @@ export class GameScene extends Phaser.Scene {
       this.platformPrev.set(platform, { x: platform.x, y: platform.y });
       if (dx === 0 && dy === 0) continue;
 
-      if (!body.blocked.down) continue;
+      // Bodies resting on another body report `touching`, not `blocked` (B12).
+      if (!body.blocked.down && !body.touching.down) continue;
       if (Math.abs(body.bottom - platformBody.top) > 8) continue;
       if (body.right <= platformBody.left || body.left >= platformBody.right) continue;
 
@@ -374,9 +661,29 @@ export class GameScene extends Phaser.Scene {
     }
   }
 
+  /** Magnet power-up: pull nearby coins and rings toward Bit. */
+  private pullWithMagnet(time: number, delta: number): void {
+    const player = this.player;
+    if (time >= player.magnetUntil) return;
+    const step = (delta / 1000) * 460;
+    const pull = (object: Phaser.GameObjects.GameObject & { x: number; y: number }) => {
+      const dx = player.x - object.x;
+      const dy = player.y - object.y;
+      const distance = Math.hypot(dx, dy);
+      if (distance > 150 || distance < 1) return;
+      this.tweens.killTweensOf(object);
+      object.x += (dx / distance) * Math.min(step, distance);
+      object.y += (dy / distance) * Math.min(step, distance);
+    };
+    for (const coin of this.groups.coins.getChildren()) pull(coin as Coin);
+    for (const trigger of this.groups.triggers.getChildren()) {
+      if (trigger instanceof Ring) pull(trigger);
+    }
+  }
+
   /* ------------------------------------------------------------ effects */
 
-  private burst(x: number, y: number, tint: number, quantity: number): void {
+  burstAt(x: number, y: number, tint: number, quantity: number): void {
     const emitter = this.add.particles(x, y, TEX.particle, {
       speed: { min: 60, max: 190 },
       angle: { min: 200, max: 340 },
@@ -390,5 +697,48 @@ export class GameScene extends Phaser.Scene {
     emitter.setDepth(DEPTH.effects);
     emitter.explode(quantity);
     this.time.delayedCall(700, () => emitter.destroy());
+  }
+
+  /** A puff of dust at Bit's feet. */
+  dust(x: number, y: number): void {
+    const emitter = this.add.particles(x, y, TEX.particle, {
+      speed: { min: 30, max: 110 },
+      angle: { min: 180, max: 360 },
+      lifespan: 300,
+      scale: { start: 0.7, end: 0 },
+      alpha: { start: 0.6, end: 0 },
+      tint: 0xe6e6e6,
+      emitting: false,
+    });
+    emitter.setDepth(DEPTH.effects);
+    emitter.explode(8);
+    this.time.delayedCall(500, () => emitter.destroy());
+  }
+
+  /** Afterimages when dashing. */
+  dashTrail(player: Ball): void {
+    for (let i = 0; i < 4; i++) {
+      this.time.delayedCall(i * 35, () => {
+        if (!player.active) return;
+        const ghost = this.add
+          .image(player.x, player.y, TEX.bit, 0)
+          .setScale(player.scale)
+          .setAlpha(0.45)
+          .setTint(0x7ef2ff)
+          .setDepth(DEPTH.player - 1);
+        this.tweens.add({
+          targets: ghost,
+          alpha: 0,
+          duration: 220,
+          onComplete: () => ghost.destroy(),
+        });
+      });
+    }
+  }
+
+  /** Freeze physics for a few ms: makes hits feel heavy. */
+  hitstop(ms: number): void {
+    this.physics.world.pause();
+    this.time.delayedCall(ms, () => this.physics.world.resume());
   }
 }

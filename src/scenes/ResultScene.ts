@@ -2,13 +2,23 @@ import Phaser from 'phaser';
 import { DEPTH, GAME, SCENES } from '@/config/game';
 import { bus } from '@/core/EventBus';
 import { getLevel, nextLevel } from '@/levels/worlds';
+import { currentMaxLives } from '@/systems/Abilities';
 import { gameState } from '@/systems/GameState';
+import { formatTime } from '@/systems/Progress';
 import { save } from '@/systems/SaveManager';
 import { sfx } from '@/systems/Sfx';
+import { isUpgradeId, UPGRADES } from '@/systems/Upgrades';
 import { Button } from '@/ui/Button';
 import type { RunResult } from '@/types';
 
-/** End-of-level / game-over screen. */
+const RANK_COLOR: Record<string, string> = {
+  S: '#ffd166',
+  A: '#7ef2d0',
+  B: '#9ad0ff',
+  C: '#c9d6e8',
+};
+
+/** End-of-level / game-over screen, with the rank and any new upgrade. */
 export class ResultScene extends Phaser.Scene {
   private result!: RunResult;
 
@@ -22,16 +32,17 @@ export class ResultScene extends Phaser.Scene {
     const level = getLevel(data.levelId);
     const next = nextLevel(data.levelId);
     const best = save.bestFor(data.levelId);
+    const finalLevel = complete && !next;
 
     this.add
-      .rectangle(0, 0, GAME.WIDTH, GAME.HEIGHT, complete ? 0x10251c : 0x26141a, 0.92)
+      .rectangle(0, 0, GAME.WIDTH, GAME.HEIGHT, complete ? 0x10251c : 0x26141a, 0.94)
       .setOrigin(0)
       .setDepth(DEPTH.background);
 
     this.add
-      .text(GAME.WIDTH / 2, 100, complete ? 'LEVEL COMPLETE' : 'GAME OVER', {
+      .text(GAME.WIDTH / 2, 64, complete ? 'LEVEL COMPLETE' : 'GAME OVER', {
         fontFamily: GAME.FONT,
-        fontSize: '54px',
+        fontSize: '48px',
         fontStyle: 'bold',
         color: complete ? '#b7f0c8' : '#ffb4b4',
         stroke: '#0b1220',
@@ -41,9 +52,9 @@ export class ResultScene extends Phaser.Scene {
       .setDepth(DEPTH.overlay);
 
     this.add
-      .text(GAME.WIDTH / 2, 150, level?.name ?? data.levelId, {
+      .text(GAME.WIDTH / 2, 110, level?.name ?? data.levelId, {
         fontFamily: GAME.FONT,
-        fontSize: '20px',
+        fontSize: '19px',
         color: '#eaf3ff',
       })
       .setOrigin(0.5)
@@ -52,89 +63,168 @@ export class ResultScene extends Phaser.Scene {
     if (!complete) sfx.play('gameover');
 
     // Coins are per level; the run total is shown separately (starter bug B2).
-    const lines = complete
-      ? [
-          `Coins this level  ${data.coins}`,
-          `Coins this run    ${data.totalCoins}`,
-          `Score             ${data.score}`,
-          `Deaths            ${data.deaths}`,
-          `Lives remaining   ${data.lives}`,
-        ]
-      : [
-          `Coins this level  ${data.coins}`,
-          `Score             ${data.score}`,
-          `Deaths            ${data.deaths}`,
-        ];
-
+    const lines = [
+      `Time              ${formatTime(data.timeMs)}`,
+      `Coins this level  ${data.coins}`,
+      `Score             ${data.score}`,
+      `Deaths            ${data.deaths}`,
+      ...(complete ? [`Lives remaining   ${data.lives}`] : []),
+    ];
+    const statsX = complete && data.rank ? GAME.WIDTH / 2 - 70 : GAME.WIDTH / 2;
     this.add
-      .text(GAME.WIDTH / 2, 186, lines.join('\n'), {
+      .text(statsX, 140, lines.join('\n'), {
         fontFamily: GAME.MONO,
-        fontSize: '16px',
+        fontSize: '15px',
         color: '#dbe7ff',
-        align: 'center',
-        lineSpacing: 5,
+        lineSpacing: 4,
       })
       .setOrigin(0.5, 0)
       .setDepth(DEPTH.overlay);
 
+    if (complete && data.rank) {
+      const rank = this.add
+        .text(GAME.WIDTH / 2 + 170, 182, data.rank, {
+          fontFamily: GAME.FONT,
+          fontSize: '72px',
+          fontStyle: 'bold',
+          color: RANK_COLOR[data.rank] ?? '#ffffff',
+          stroke: '#0b1220',
+          strokeThickness: 8,
+        })
+        .setOrigin(0.5)
+        .setDepth(DEPTH.overlay)
+        .setScale(2)
+        .setAlpha(0);
+      this.add
+        .text(GAME.WIDTH / 2 + 170, 232, 'RANK', {
+          fontFamily: GAME.MONO,
+          fontSize: '12px',
+          color: '#9fb4cc',
+        })
+        .setOrigin(0.5)
+        .setDepth(DEPTH.overlay);
+      this.tweens.add({
+        targets: rank,
+        scale: 1,
+        alpha: 1,
+        duration: 380,
+        delay: 250,
+        ease: 'Back.easeOut',
+      });
+    }
+
     if (complete && best) {
+      const bestTime = best.timeMs !== undefined ? `${formatTime(best.timeMs)}  ·  ` : '';
       this.add
         .text(
           GAME.WIDTH / 2,
-          338,
-          `best on this level   ${best.coins} coins  ·  ${best.score} pts`,
-          {
-            fontFamily: GAME.MONO,
-            fontSize: '13px',
-            color: '#9fb4cc',
-          },
+          262,
+          `best  ${bestTime}${best.rank ?? '-'} rank  ·  ${best.score} pts${best.gem ? '  ·  ◆ gem' : ''}`,
+          { fontFamily: GAME.MONO, fontSize: '12px', color: '#9fb4cc' },
         )
         .setOrigin(0.5)
         .setDepth(DEPTH.overlay);
     }
 
-    if (complete && next) {
-      new Button(this, GAME.WIDTH / 2, 398, `Next: ${next.name}`, {
+    if (complete && isUpgradeId(data.newUpgrade)) this.showUpgrade(data.newUpgrade);
+
+    const primaryY = 392;
+    const secondaryY = 446;
+    if (finalLevel) {
+      new Button(this, GAME.WIDTH / 2, primaryY, 'Continue', {
+        primary: true,
+        onClick: () => this.toEnding(),
+      });
+      new Button(this, GAME.WIDTH / 2, secondaryY, 'Level select', {
+        onClick: () => this.toSelect(),
+      });
+    } else if (complete && next) {
+      new Button(this, GAME.WIDTH / 2, primaryY, `Next: ${next.name}`, {
         primary: true,
         onClick: () => this.startNext(next.id),
       });
-      new Button(this, GAME.WIDTH / 2, 456, 'Retry this level', { onClick: () => this.retry() });
-    } else {
-      new Button(this, GAME.WIDTH / 2, 398, complete ? 'Back to level select' : 'Try again', {
-        primary: !complete,
-        onClick: () => (complete ? this.toSelect() : this.retry()),
+      new Button(this, GAME.WIDTH / 2, secondaryY, 'Retry this level', {
+        onClick: () => this.retry(),
       });
-      new Button(this, GAME.WIDTH / 2, 456, 'Level select', { onClick: () => this.toSelect() });
+    } else {
+      new Button(this, GAME.WIDTH / 2, primaryY, 'Try again', {
+        primary: true,
+        onClick: () => this.retry(),
+      });
+      new Button(this, GAME.WIDTH / 2, secondaryY, 'Level select', {
+        onClick: () => this.toSelect(),
+      });
     }
 
     this.add
       .text(
         GAME.WIDTH / 2,
         GAME.HEIGHT - 26,
-        complete && next
-          ? 'ENTER  next      R  retry      ESC  level select'
-          : 'ENTER / ESC  level select      R  retry',
+        finalLevel
+          ? 'ENTER  continue      ESC  level select'
+          : complete && next
+            ? 'ENTER  next      R  retry      ESC  level select'
+            : 'ENTER / R  try again      ESC  level select',
         { fontFamily: GAME.MONO, fontSize: '12px', color: '#c9d6e8' },
       )
       .setOrigin(0.5)
       .setDepth(DEPTH.overlay);
 
     this.input.keyboard?.on('keydown-ENTER', () => {
-      if (complete && next) this.startNext(next.id);
-      else this.toSelect();
+      if (finalLevel) this.toEnding();
+      else if (complete && next) this.startNext(next.id);
+      else this.retry();
     });
     this.input.keyboard?.on('keydown-ESC', () => this.toSelect());
-    this.input.keyboard?.on('keydown-R', () => this.retry());
+    this.input.keyboard?.on('keydown-R', () => {
+      if (!finalLevel) this.retry();
+    });
+  }
+
+  /** The "UPGRADE UNLOCKED" card: Bit just got stronger. */
+  private showUpgrade(id: keyof typeof UPGRADES): void {
+    const upgrade = UPGRADES[id];
+    const card = this.add
+      .container(GAME.WIDTH / 2, 318)
+      .setDepth(DEPTH.overlay)
+      .setAlpha(0);
+    const box = this.add.rectangle(0, 0, 520, 66, 0x062234, 0.95).setStrokeStyle(2, 0x7ef2ff, 0.9);
+    const title = this.add
+      .text(0, -14, `UPGRADE UNLOCKED: ${upgrade.name.toUpperCase()}`, {
+        fontFamily: GAME.FONT,
+        fontSize: '18px',
+        fontStyle: 'bold',
+        color: '#7ef2ff',
+      })
+      .setOrigin(0.5);
+    const how = this.add
+      .text(0, 14, upgrade.how, { fontFamily: GAME.MONO, fontSize: '13px', color: '#dbe7ff' })
+      .setOrigin(0.5);
+    card.add([box, title, how]);
+    this.tweens.add({ targets: card, alpha: 1, y: 312, duration: 400, delay: 500 });
+    this.time.delayedCall(500, () => sfx.play('powerup'));
   }
 
   private startNext(levelId: string): void {
+    sfx.play('confirm');
     gameState.startLevel(levelId);
+    // New upgrades (like Armour) can raise max hearts between levels.
+    gameState.maxLives = currentMaxLives();
     this.scene.start(SCENES.GAME, { levelId });
   }
 
   private retry(): void {
-    gameState.startRun(this.result.levelId);
+    sfx.play('confirm');
+    gameState.startRun(this.result.levelId, currentMaxLives());
     this.scene.start(SCENES.GAME, { levelId: this.result.levelId });
+  }
+
+  private toEnding(): void {
+    sfx.play('confirm');
+    this.scene.start(SCENES.ENDING, {
+      score: this.result.score,
+      coins: this.result.totalCoins,
+    });
   }
 
   private toSelect(): void {

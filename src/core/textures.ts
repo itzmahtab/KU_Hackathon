@@ -26,7 +26,31 @@ export const TEX = {
   tileGrass: 'tile-grass',
   tileDirt: 'tile-dirt',
   tileOneway: 'tile-oneway',
+  // Decodify: Corrupted Signal
+  bit: 'bit',
+  blockRetro: 'block-retro',
+  blockRetroTop: 'block-retro-top',
+  onewayRetro: 'oneway-retro',
+  ring: 'ring',
+  lock: 'lock',
+  checkpoint: 'checkpoint',
+  padSmall: 'pad-small',
+  padNormal: 'pad-normal',
+  padBig: 'pad-big',
+  cracked: 'cracked',
+  glitch: 'glitch',
+  drone: 'drone',
+  gem: 'gem',
+  capsule: 'capsule',
+  oracle: 'oracle',
+  boss: 'boss',
+  bossCore: 'boss-core',
+  bomb: 'bomb',
+  shockwave: 'shockwave',
 } as const;
+
+/** Bit, the hero, is a 3-frame strip of 64×64: normal, charging, hurt. */
+export const BIT_FRAME_SIZE = 64;
 
 /** The hero sheet is 8 frames of 32×32, laid out left to right. */
 export const HERO_FRAME_SIZE = 32;
@@ -211,31 +235,24 @@ function drawCoin(ctx: Ctx): void {
 }
 
 function drawGoal(ctx: Ctx): void {
+  // The Cipher Gate: a frame with a glowing data field.
   ctx.clearRect(0, 0, 32, 96);
-  // pole
-  ctx.fillStyle = '#b9c2cc';
-  ctx.fillRect(13, 6, 6, 90);
-  ctx.fillStyle = '#e8eef4';
-  ctx.fillRect(13, 6, 2, 90);
-  // ball on top
-  circle(ctx, 16, 6, 4);
-  ctx.fillStyle = '#ffd166';
-  ctx.fill();
-  // flag
-  ctx.fillStyle = '#ef476f';
-  ctx.beginPath();
-  ctx.moveTo(19, 10);
-  ctx.lineTo(31, 18);
-  ctx.lineTo(19, 26);
-  ctx.closePath();
-  ctx.fill();
-  ctx.fillStyle = '#ff8ba5';
-  ctx.beginPath();
-  ctx.moveTo(19, 10);
-  ctx.lineTo(26, 14);
-  ctx.lineTo(19, 18);
-  ctx.closePath();
-  ctx.fill();
+  const field = ctx.createLinearGradient(0, 8, 0, 96);
+  field.addColorStop(0, 'rgba(126, 242, 208, 0.15)');
+  field.addColorStop(1, 'rgba(126, 242, 208, 0.75)');
+  ctx.fillStyle = field;
+  ctx.fillRect(6, 10, 20, 86);
+  ctx.fillStyle = 'rgba(255, 255, 255, 0.55)';
+  for (let y = 16; y < 92; y += 10) ctx.fillRect(8 + ((y / 10) % 3) * 4, y, 6, 2);
+  ctx.fillStyle = '#2b3442';
+  ctx.fillRect(0, 4, 6, 92);
+  ctx.fillRect(26, 4, 6, 92);
+  ctx.fillRect(0, 0, 32, 8);
+  ctx.fillStyle = '#7ef2d0';
+  ctx.fillRect(2, 2, 28, 3);
+  ctx.fillStyle = '#4a5568';
+  ctx.fillRect(1, 8, 2, 88);
+  ctx.fillRect(29, 8, 2, 88);
 }
 
 function drawNpc(ctx: Ctx): void {
@@ -427,6 +444,365 @@ function drawHero(ctx: Ctx): void {
   for (let i = 0; i < HERO_FRAME_COUNT; i++) drawFrame(i);
 }
 
+/* ------------------------------------------------- Corrupted Signal art */
+
+/** Bit: a glowing data ball with a visor. Frames: 0 normal, 1 charging, 2 hurt. */
+function drawBit(ctx: Ctx): void {
+  const frame = (index: number) => {
+    const ox = index * BIT_FRAME_SIZE;
+    const cx = ox + 32;
+    const cy = 32;
+    const glow = ctx.createRadialGradient(cx - 9, cy - 11, 4, cx, cy, 30);
+    if (index === 2) {
+      glow.addColorStop(0, '#ffd0d6');
+      glow.addColorStop(1, '#d6405c');
+    } else if (index === 1) {
+      glow.addColorStop(0, '#ffffff');
+      glow.addColorStop(1, '#3fd9ff');
+    } else {
+      glow.addColorStop(0, '#c9fbff');
+      glow.addColorStop(1, '#1597c9');
+    }
+    circle(ctx, cx, cy, 29);
+    ctx.fillStyle = glow;
+    ctx.fill();
+    ctx.lineWidth = 3;
+    ctx.strokeStyle = 'rgba(6, 34, 52, 0.85)';
+    ctx.stroke();
+
+    // binary band around the middle
+    ctx.fillStyle = 'rgba(6, 34, 52, 0.25)';
+    ctx.fillRect(cx - 27, cy + 9, 54, 7);
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.55)';
+    for (let i = 0; i < 6; i++) {
+      const w = i % 2 === 0 ? 2 : 5;
+      ctx.fillRect(cx - 21 + i * 8, cy + 11, w, 3);
+    }
+
+    // visor
+    rounded(ctx, cx - 18, cy - 14, 36, 16, 7);
+    ctx.fillStyle = '#062234';
+    ctx.fill();
+    ctx.fillStyle = index === 2 ? '#ff8a8a' : '#7ef2d0';
+    if (index === 2) {
+      // X eyes
+      for (const ex of [cx - 8, cx + 8]) {
+        ctx.fillRect(ex - 4, cy - 7, 2, 2);
+        ctx.fillRect(ex - 2, cy - 5, 4, 2);
+        ctx.fillRect(ex + 2, cy - 7, 2, 2);
+        ctx.fillRect(ex - 4, cy - 3, 2, 2);
+        ctx.fillRect(ex + 2, cy - 3, 2, 2);
+      }
+    } else if (index === 1) {
+      ctx.fillRect(cx - 12, cy - 6, 8, 2);
+      ctx.fillRect(cx + 4, cy - 6, 8, 2);
+    } else {
+      ctx.fillRect(cx - 11, cy - 10, 6, 8);
+      ctx.fillRect(cx + 5, cy - 10, 6, 8);
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(cx - 10, cy - 9, 2, 2);
+      ctx.fillRect(cx + 6, cy - 9, 2, 2);
+    }
+
+    // specular highlight
+    circle(ctx, cx - 14, cy - 18, 5);
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.7)';
+    ctx.fill();
+  };
+  for (let i = 0; i < 3; i++) frame(i);
+}
+
+/** Light grey bevelled block; retro themes tint it. */
+function drawBlockRetro(ctx: Ctx, top: boolean): void {
+  ctx.fillStyle = '#d9d9d9';
+  ctx.fillRect(0, 0, 32, 32);
+  ctx.fillStyle = '#ffffff';
+  ctx.fillRect(0, 0, 32, 2);
+  ctx.fillRect(0, 0, 2, 32);
+  ctx.fillStyle = '#9a9a9a';
+  ctx.fillRect(0, 30, 32, 2);
+  ctx.fillRect(30, 0, 2, 32);
+  ctx.fillStyle = '#bdbdbd';
+  for (let y = 6; y < 30; y += 8) {
+    for (let x = 6 + ((y / 8) % 2) * 4; x < 30; x += 8) ctx.fillRect(x, y, 2, 2);
+  }
+  if (top) {
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(0, 0, 32, 5);
+    ctx.fillStyle = '#f0f0f0';
+    for (let x = 2; x < 32; x += 6) ctx.fillRect(x, 5, 3, 2);
+  }
+}
+
+function drawOnewayRetro(ctx: Ctx): void {
+  ctx.clearRect(0, 0, 32, 32);
+  ctx.fillStyle = '#ffffff';
+  ctx.fillRect(0, 4, 32, 4);
+  ctx.fillStyle = '#c8c8c8';
+  ctx.fillRect(0, 8, 32, 5);
+  ctx.fillStyle = '#8a8a8a';
+  ctx.fillRect(0, 13, 32, 2);
+  ctx.fillRect(4, 15, 3, 4);
+  ctx.fillRect(25, 15, 3, 4);
+}
+
+function drawRing(ctx: Ctx): void {
+  ctx.clearRect(0, 0, 40, 40);
+  circle(ctx, 20, 20, 17);
+  ctx.lineWidth = 5;
+  ctx.strokeStyle = '#ffffff';
+  ctx.stroke();
+  circle(ctx, 20, 20, 13);
+  ctx.lineWidth = 1;
+  ctx.strokeStyle = 'rgba(255, 255, 255, 0.5)';
+  ctx.stroke();
+}
+
+function drawLock(ctx: Ctx): void {
+  ctx.clearRect(0, 0, 24, 24);
+  ctx.strokeStyle = '#ffd166';
+  ctx.lineWidth = 3;
+  ctx.beginPath();
+  ctx.arc(12, 10, 5, Math.PI, 0);
+  ctx.stroke();
+  rounded(ctx, 4, 10, 16, 12, 2);
+  ctx.fillStyle = '#ffd166';
+  ctx.fill();
+  ctx.fillStyle = '#2b3442';
+  ctx.fillRect(11, 14, 2, 5);
+}
+
+/** Checkpoint antenna, 2 frames of 32×48: off, on. */
+function drawCheckpoint(ctx: Ctx): void {
+  for (let i = 0; i < 2; i++) {
+    const ox = i * 32;
+    ctx.fillStyle = '#4a5568';
+    ctx.fillRect(ox + 14, 12, 4, 34);
+    ctx.fillRect(ox + 8, 44, 16, 4);
+    circle(ctx, ox + 16, 10, 6);
+    ctx.fillStyle = i === 1 ? '#7ef2d0' : '#718096';
+    ctx.fill();
+    if (i === 1) {
+      ctx.strokeStyle = 'rgba(126, 242, 208, 0.7)';
+      ctx.lineWidth = 2;
+      for (const r of [10, 14]) {
+        ctx.beginPath();
+        ctx.arc(ox + 16, 10, r, -Math.PI * 0.85, -Math.PI * 0.15);
+        ctx.stroke();
+      }
+    }
+  }
+}
+
+function drawPad(ctx: Ctx, kind: 'small' | 'normal' | 'big'): void {
+  ctx.clearRect(0, 0, 32, 16);
+  rounded(ctx, 1, 6, 30, 10, 3);
+  ctx.fillStyle = '#e8e8e8';
+  ctx.fill();
+  ctx.fillStyle = '#5a5a5a';
+  ctx.fillRect(3, 13, 26, 2);
+  ctx.fillStyle = '#333333';
+  if (kind === 'small') {
+    ctx.fillRect(6, 9, 6, 2);
+    ctx.fillRect(20, 9, 6, 2);
+    ctx.fillRect(10, 7, 2, 6);
+    ctx.fillRect(20, 7, 2, 6);
+  } else if (kind === 'big') {
+    ctx.fillRect(4, 7, 2, 6);
+    ctx.fillRect(26, 7, 2, 6);
+    ctx.fillRect(4, 9, 6, 2);
+    ctx.fillRect(22, 9, 6, 2);
+  } else {
+    circle(ctx, 16, 10, 3);
+    ctx.fill();
+  }
+}
+
+function drawCracked(ctx: Ctx): void {
+  drawBlockRetro(ctx, false);
+  ctx.strokeStyle = '#4a4a4a';
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.moveTo(4, 3);
+  ctx.lineTo(12, 13);
+  ctx.lineTo(9, 20);
+  ctx.lineTo(17, 29);
+  ctx.moveTo(12, 13);
+  ctx.lineTo(24, 10);
+  ctx.lineTo(29, 18);
+  ctx.moveTo(17, 29);
+  ctx.lineTo(25, 22);
+  ctx.stroke();
+}
+
+function drawGlitch(ctx: Ctx): void {
+  ctx.fillStyle = '#d9d9d9';
+  ctx.fillRect(0, 0, 32, 32);
+  ctx.fillStyle = '#ffffff';
+  for (let y = 0; y < 32; y += 4) ctx.fillRect(0, y, 32, 1);
+  ctx.fillStyle = '#7a7a7a';
+  ctx.fillRect(3, 6, 10, 3);
+  ctx.fillRect(18, 15, 11, 3);
+  ctx.fillRect(6, 24, 14, 3);
+}
+
+/** Drone: 2 frames of 32×32. */
+function drawDrone(ctx: Ctx): void {
+  for (let i = 0; i < 2; i++) {
+    const ox = i * 32;
+    ctx.fillStyle = '#4a5568';
+    ctx.fillRect(ox + 4, 4, i === 0 ? 24 : 12, 3);
+    ctx.fillRect(ox + 15, 6, 2, 5);
+    circle(ctx, ox + 16, 19, 10);
+    ctx.fillStyle = '#d946ef';
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(0, 0, 0, 0.4)';
+    ctx.lineWidth = 2;
+    ctx.stroke();
+    circle(ctx, ox + 16, 19, 4);
+    ctx.fillStyle = '#fff1a8';
+    ctx.fill();
+    ctx.fillStyle = '#ff3a5c';
+    ctx.fillRect(ox + 15, 18, 2, 2);
+  }
+}
+
+function drawGem(ctx: Ctx): void {
+  ctx.clearRect(0, 0, 24, 24);
+  ctx.beginPath();
+  ctx.moveTo(12, 1);
+  ctx.lineTo(22, 9);
+  ctx.lineTo(12, 23);
+  ctx.lineTo(2, 9);
+  ctx.closePath();
+  ctx.fillStyle = '#7ef2ff';
+  ctx.fill();
+  ctx.strokeStyle = '#0b3a52';
+  ctx.lineWidth = 2;
+  ctx.stroke();
+  ctx.fillStyle = '#e6ffff';
+  ctx.beginPath();
+  ctx.moveTo(12, 3);
+  ctx.lineTo(17, 9);
+  ctx.lineTo(12, 9);
+  ctx.closePath();
+  ctx.fill();
+  ctx.fillStyle = 'rgba(11, 58, 82, 0.35)';
+  ctx.fillRect(3, 9, 18, 1);
+}
+
+function drawCapsule(ctx: Ctx): void {
+  ctx.clearRect(0, 0, 28, 28);
+  rounded(ctx, 2, 2, 24, 24, 8);
+  ctx.fillStyle = '#ffffff';
+  ctx.fill();
+  ctx.strokeStyle = '#2b3442';
+  ctx.lineWidth = 2;
+  ctx.stroke();
+  ctx.fillStyle = 'rgba(0, 0, 0, 0.12)';
+  ctx.fillRect(4, 16, 20, 8);
+}
+
+/** ORACLE: an old terminal, 32×40. */
+function drawOracle(ctx: Ctx): void {
+  ctx.clearRect(0, 0, 32, 40);
+  rounded(ctx, 1, 1, 30, 26, 4);
+  ctx.fillStyle = '#c9c2a7';
+  ctx.fill();
+  ctx.fillStyle = '#10261a';
+  ctx.fillRect(5, 5, 22, 17);
+  ctx.fillStyle = '#7ef29a';
+  ctx.fillRect(8, 9, 4, 4);
+  ctx.fillRect(20, 9, 4, 4);
+  ctx.fillRect(10, 16, 12, 2);
+  ctx.fillStyle = '#a39c82';
+  ctx.fillRect(11, 27, 10, 5);
+  ctx.fillRect(4, 32, 24, 6);
+  ctx.fillStyle = '#7a7460';
+  for (let x = 7; x < 26; x += 4) ctx.fillRect(x, 34, 2, 2);
+}
+
+/** The Corruptor: 112×88 virus shell. The core is a separate sprite. */
+function drawBoss(ctx: Ctx): void {
+  ctx.clearRect(0, 0, 112, 88);
+  // spikes
+  ctx.fillStyle = '#5a0f22';
+  for (let i = 0; i < 10; i++) {
+    const a = (i / 10) * Math.PI * 2;
+    const x = 56 + Math.cos(a) * 40;
+    const y = 46 + Math.sin(a) * 34;
+    ctx.beginPath();
+    ctx.moveTo(x - 6, y);
+    ctx.lineTo(56 + Math.cos(a) * 54, 46 + Math.sin(a) * 44);
+    ctx.lineTo(x + 6, y);
+    ctx.closePath();
+    ctx.fill();
+  }
+  ctx.beginPath();
+  ctx.ellipse(56, 46, 42, 34, 0, 0, Math.PI * 2);
+  const body = ctx.createRadialGradient(46, 34, 6, 56, 46, 44);
+  body.addColorStop(0, '#ff6b81');
+  body.addColorStop(1, '#7a1028');
+  ctx.fillStyle = body;
+  ctx.fill();
+  ctx.lineWidth = 3;
+  ctx.strokeStyle = '#2a0610';
+  ctx.stroke();
+  // glitch bars
+  ctx.fillStyle = 'rgba(0, 0, 0, 0.35)';
+  ctx.fillRect(24, 36, 30, 3);
+  ctx.fillRect(60, 56, 26, 3);
+  // eyes
+  ctx.fillStyle = '#fff1a8';
+  ctx.fillRect(36, 40, 12, 6);
+  ctx.fillRect(64, 40, 12, 6);
+  ctx.fillStyle = '#14040a';
+  ctx.fillRect(41, 41, 4, 4);
+  ctx.fillRect(66, 41, 4, 4);
+}
+
+function drawBossCore(ctx: Ctx): void {
+  ctx.clearRect(0, 0, 32, 32);
+  ctx.beginPath();
+  ctx.moveTo(16, 1);
+  ctx.lineTo(31, 16);
+  ctx.lineTo(16, 31);
+  ctx.lineTo(1, 16);
+  ctx.closePath();
+  ctx.fillStyle = '#7ef2ff';
+  ctx.fill();
+  ctx.strokeStyle = '#ffffff';
+  ctx.lineWidth = 2;
+  ctx.stroke();
+  circle(ctx, 16, 16, 5);
+  ctx.fillStyle = '#ffffff';
+  ctx.fill();
+}
+
+function drawBomb(ctx: Ctx): void {
+  ctx.clearRect(0, 0, 18, 18);
+  circle(ctx, 9, 10, 7);
+  ctx.fillStyle = '#2a0610';
+  ctx.fill();
+  ctx.fillStyle = '#ff3a5c';
+  ctx.fillRect(7, 8, 4, 4);
+  ctx.fillStyle = '#fff1a8';
+  ctx.fillRect(8, 0, 2, 4);
+}
+
+function drawShockwave(ctx: Ctx): void {
+  ctx.clearRect(0, 0, 40, 28);
+  const g = ctx.createLinearGradient(0, 28, 0, 0);
+  g.addColorStop(0, 'rgba(255, 58, 92, 0.95)');
+  g.addColorStop(1, 'rgba(255, 58, 92, 0)');
+  ctx.fillStyle = g;
+  ctx.beginPath();
+  ctx.moveTo(0, 28);
+  ctx.quadraticCurveTo(20, -6, 40, 28);
+  ctx.closePath();
+  ctx.fill();
+}
+
 /* ------------------------------------------------------------------- entry */
 
 export function createGameTextures(scene: Phaser.Scene): void {
@@ -453,12 +829,43 @@ export function createGameTextures(scene: Phaser.Scene): void {
   addStripFrames(scene, TEX.hero, HERO_FRAME_COUNT, HERO_FRAME_SIZE);
 
   addStripFrames(scene, TEX.walker, 2, 32);
+
+  // Decodify: Corrupted Signal
+  makeCanvas(scene, TEX.bit, BIT_FRAME_SIZE * 3, BIT_FRAME_SIZE, drawBit);
+  addStripFrames(scene, TEX.bit, 3, BIT_FRAME_SIZE);
+  makeCanvas(scene, TEX.blockRetro, 32, 32, (ctx) => drawBlockRetro(ctx, false));
+  makeCanvas(scene, TEX.blockRetroTop, 32, 32, (ctx) => drawBlockRetro(ctx, true));
+  makeCanvas(scene, TEX.onewayRetro, 32, 32, drawOnewayRetro);
+  makeCanvas(scene, TEX.ring, 40, 40, drawRing);
+  makeCanvas(scene, TEX.lock, 24, 24, drawLock);
+  makeCanvas(scene, TEX.checkpoint, 64, 48, drawCheckpoint);
+  addStripFrames(scene, TEX.checkpoint, 2, 32, 48);
+  makeCanvas(scene, TEX.padSmall, 32, 16, (ctx) => drawPad(ctx, 'small'));
+  makeCanvas(scene, TEX.padNormal, 32, 16, (ctx) => drawPad(ctx, 'normal'));
+  makeCanvas(scene, TEX.padBig, 32, 16, (ctx) => drawPad(ctx, 'big'));
+  makeCanvas(scene, TEX.cracked, 32, 32, drawCracked);
+  makeCanvas(scene, TEX.glitch, 32, 32, drawGlitch);
+  makeCanvas(scene, TEX.drone, 64, 32, drawDrone);
+  addStripFrames(scene, TEX.drone, 2, 32);
+  makeCanvas(scene, TEX.gem, 24, 24, drawGem);
+  makeCanvas(scene, TEX.capsule, 28, 28, drawCapsule);
+  makeCanvas(scene, TEX.oracle, 32, 40, drawOracle);
+  makeCanvas(scene, TEX.boss, 112, 88, drawBoss);
+  makeCanvas(scene, TEX.bossCore, 32, 32, drawBossCore);
+  makeCanvas(scene, TEX.bomb, 18, 18, drawBomb);
+  makeCanvas(scene, TEX.shockwave, 40, 28, drawShockwave);
 }
 
-function addStripFrames(scene: Phaser.Scene, key: string, count: number, size: number): void {
+function addStripFrames(
+  scene: Phaser.Scene,
+  key: string,
+  count: number,
+  size: number,
+  height = size,
+): void {
   const texture = scene.textures.get(key);
   if (texture.frameTotal > 1) return;
   for (let i = 0; i < count; i++) {
-    texture.add(i, 0, i * size, 0, size, size);
+    texture.add(i, 0, i * size, 0, size, height);
   }
 }

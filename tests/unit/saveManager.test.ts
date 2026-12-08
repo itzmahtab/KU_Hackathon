@@ -77,3 +77,38 @@ describe('SaveManager', () => {
     expect(second.isUnlocked('1-3')).toBe(true);
   });
 });
+
+describe('SaveManager: Decodify fields', () => {
+  it('keeps gems, best time and best rank across records', () => {
+    const save = new SaveManager(memoryStorage());
+    expect(save.markGem('2-1')).toBe(true);
+    expect(save.markGem('2-1')).toBe(false);
+    save.recordBest('2-1', { coins: 3, score: 100, timeMs: 50_000, rank: 'B' });
+    save.recordBest('2-1', { coins: 1, score: 50, timeMs: 40_000, rank: 'A' });
+    save.recordBest('2-1', { coins: 1, score: 50, timeMs: 90_000, rank: 'C' });
+    expect(save.bestFor('2-1')).toEqual({
+      coins: 3,
+      score: 100,
+      timeMs: 40_000,
+      rank: 'A',
+      gem: true,
+    });
+    expect(save.gemCount()).toBe(1);
+  });
+
+  it('still loads a save written by the plain starter', () => {
+    const storage = memoryStorage();
+    storage.setItem(
+      'decodify.save.v1',
+      JSON.stringify({
+        version: 1,
+        unlocked: ['1-1', '1-2'],
+        best: { '1-1': { coins: 4, score: 90 } },
+      }),
+    );
+    const save = new SaveManager(storage);
+    expect(save.isUnlocked('1-2')).toBe(true);
+    expect(save.bestFor('1-1')).toEqual({ coins: 4, score: 90 });
+    expect(save.hasGem('1-1')).toBe(false);
+  });
+});

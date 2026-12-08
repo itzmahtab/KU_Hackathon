@@ -5,11 +5,13 @@ import '@/content';
 import { GAME } from '@/config/game';
 import { TUNING } from '@/config/physics';
 import { BootScene, PreloadScene, TitleScene } from '@/scenes/BootScene';
+import { EndingScene } from '@/scenes/EndingScene';
 import { GameScene } from '@/scenes/GameScene';
 import { HudScene } from '@/scenes/HudScene';
 import { LevelSelectScene } from '@/scenes/LevelSelectScene';
 import { PauseScene } from '@/scenes/PauseScene';
 import { ResultScene } from '@/scenes/ResultScene';
+import { installDisplayToggles } from '@/ui/Display';
 
 const config: Phaser.Types.Core.GameConfig = {
   type: Phaser.AUTO,
@@ -34,6 +36,10 @@ const config: Phaser.Types.Core.GameConfig = {
     default: 'arcade',
     arcade: {
       gravity: { x: 0, y: TUNING.gravity },
+      // Resolve horizontal overlaps first. Normal-size Bit is a little taller
+      // than one tile, so with the default (vertical first) a jump while
+      // pressing into a wall corner was cancelled by the tile above.
+      forceX: true,
       // Flip this to true to see every collision body. Very useful.
       debug: false,
     },
@@ -47,6 +53,7 @@ const config: Phaser.Types.Core.GameConfig = {
     HudScene,
     PauseScene,
     ResultScene,
+    EndingScene,
   ],
 };
 
@@ -60,5 +67,6 @@ declare global {
 }
 
 window.__DECODIFY__ = game;
+installDisplayToggles();
 
 export default game;

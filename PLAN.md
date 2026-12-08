@@ -3,6 +3,8 @@
 Team: **mahi**, **emon**, **tareq**. Each person works on their own branch and merges into `main` at the checkpoints below.
 `npm run check` must pass before every merge.
 
+
+> **Status (build complete):** everything in this plan is built and merged into every branch: the ball hero, six abilities, rings and the Cipher Gate, all seven levels, gems, power-ups, the 3-phase boss, the handheld/LCD look, sound, the HUD, ORACLE with offline fallbacks, and bug fixes B1–B14. `npm run check` passes. See README.md for the full feature list. What is left for the team: playtest by hand, tune, record the video, and submit.
 ---
 
 ## 1. The idea: what makes our Decodify different

@@ -10,12 +10,25 @@ const LEFT_KEYS = ['ArrowLeft', 'KeyA'];
 const RIGHT_KEYS = ['ArrowRight', 'KeyD'];
 const DOWN_KEYS = ['ArrowDown', 'KeyS'];
 const JUMP_KEYS = ['Space', 'KeyZ', 'KeyW', 'ArrowUp'];
+/** Decodify abilities (unlocked level by level). */
+const DASH_KEYS = ['KeyX', 'ShiftLeft', 'ShiftRight'];
+const SIZE_KEYS = ['KeyC'];
 
-const CAPTURED = new Set([...LEFT_KEYS, ...RIGHT_KEYS, ...DOWN_KEYS, ...JUMP_KEYS]);
+const CAPTURED = new Set([
+  ...LEFT_KEYS,
+  ...RIGHT_KEYS,
+  ...DOWN_KEYS,
+  ...JUMP_KEYS,
+  ...DASH_KEYS,
+  ...SIZE_KEYS,
+]);
 
 class InputManager {
   private held = new Set<string>();
   private jumpQueued = false;
+  private downQueued = false;
+  private dashQueued = false;
+  private sizeQueued = false;
   private touch = { left: false, right: false, jump: false };
 
   constructor() {
@@ -35,6 +48,9 @@ class InputManager {
       if (event.repeat) return;
       this.held.add(event.code);
       if (JUMP_KEYS.includes(event.code)) this.jumpQueued = true;
+      if (DOWN_KEYS.includes(event.code)) this.downQueued = true;
+      if (DASH_KEYS.includes(event.code)) this.dashQueued = true;
+      if (SIZE_KEYS.includes(event.code)) this.sizeQueued = true;
     }
   };
 
@@ -74,6 +90,27 @@ class InputManager {
     return true;
   }
 
+  /** True once per ↓ / S press (used for the Ground Slam). */
+  consumeDown(): boolean {
+    const pressed = this.downQueued;
+    this.downQueued = false;
+    return pressed;
+  }
+
+  /** True once per X / Shift press. */
+  consumeDash(): boolean {
+    const pressed = this.dashQueued;
+    this.dashQueued = false;
+    return pressed;
+  }
+
+  /** True once per C press. */
+  consumeSize(): boolean {
+    const pressed = this.sizeQueued;
+    this.sizeQueued = false;
+    return pressed;
+  }
+
   /** Called by on-screen touch buttons. */
   setTouch(action: 'left' | 'right' | 'jump', down: boolean): void {
     this.touch[action] = down;
@@ -83,6 +120,9 @@ class InputManager {
   /** Drop transient state between levels so a held key does not leak. */
   clearTransient(): void {
     this.jumpQueued = false;
+    this.downQueued = false;
+    this.dashQueued = false;
+    this.sizeQueued = false;
   }
 
   destroy(): void {

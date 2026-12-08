@@ -8,6 +8,10 @@ import type { Theme } from '@/types';
  */
 export function createBackground(scene: Phaser.Scene, theme: Theme, widthPx: number): void {
   scene.cameras.main.setBackgroundColor(theme.sky);
+  if (theme.retro) {
+    createRetroBackground(scene, theme, widthPx);
+    return;
+  }
 
   // Sun / moon, pinned to the camera.
   const sun = scene.add
@@ -44,5 +48,69 @@ export function createBackground(scene: Phaser.Scene, theme: Theme, widthPx: num
     const y = 70 + ((seed = (seed * 7 + 5) % 11) / 11) * 110;
     clouds.fillEllipse(x, y, 150, 34);
     clouds.fillEllipse(x + 50, y - 12, 100, 30);
+  }
+}
+
+/**
+ * Retro backdrop for the Corrupted Signal themes: stepped pixel hills and
+ * drifting columns of binary digits. Still no assets: rectangles and text.
+ */
+function createRetroBackground(scene: Phaser.Scene, theme: Theme, widthPx: number): void {
+  const retro = theme.retro!;
+
+  // Faint scan grid pinned to the camera.
+  const grid = scene.add
+    .graphics()
+    .setScrollFactor(0)
+    .setDepth(DEPTH.hills - 2);
+  grid.lineStyle(1, theme.cloud, 0.07);
+  for (let x = 0; x <= GAME.WIDTH; x += 32) grid.lineBetween(x, 0, x, GAME.HEIGHT);
+  for (let y = 0; y <= GAME.HEIGHT; y += 32) grid.lineBetween(0, y, GAME.WIDTH, y);
+
+  // Two layers of stepped "pixel" hills.
+  const layers: Array<{ factor: number; color: number; base: number; step: number }> = [
+    { factor: 0.2, color: theme.hillFar, base: 150, step: 48 },
+    { factor: 0.4, color: theme.hillNear, base: 90, step: 32 },
+  ];
+  layers.forEach((layer, index) => {
+    const width = widthPx * layer.factor + GAME.WIDTH + 200;
+    const g = scene.add
+      .graphics()
+      .setScrollFactor(layer.factor)
+      .setDepth(DEPTH.hills + index);
+    g.fillStyle(layer.color, 1);
+    let seed = 5 + index * 13;
+    for (let x = -64; x < width; x += layer.step) {
+      seed = (seed * 9 + 7) % 17;
+      const h = layer.base + (seed / 17) * 90;
+      g.fillRect(x, GAME.HEIGHT - h, layer.step, h);
+    }
+  });
+
+  // Drifting binary rain, very subtle.
+  const color = `#${retro.digits.toString(16).padStart(6, '0')}`;
+  const cols = Math.ceil((widthPx * 0.15 + GAME.WIDTH) / 72);
+  let seed = 11;
+  for (let i = 0; i < cols; i++) {
+    seed = (seed * 13 + 5) % 23;
+    const digits = Array.from({ length: 6 }, (_, k) => ((seed + k * 7) % 3 === 0 ? '1' : '0'));
+    const text = scene.add
+      .text(i * 72 + (seed % 5) * 6, 40 + (seed / 23) * 180, digits.join('\n'), {
+        fontFamily: GAME.MONO,
+        fontSize: '14px',
+        color,
+      })
+      .setScrollFactor(0.15)
+      .setDepth(DEPTH.clouds)
+      .setAlpha(0.35);
+    scene.tweens.add({
+      targets: text,
+      y: text.y + 26,
+      alpha: 0.12,
+      duration: 2200 + (seed % 7) * 300,
+      yoyo: true,
+      repeat: -1,
+      ease: 'Sine.easeInOut',
+    });
   }
 }

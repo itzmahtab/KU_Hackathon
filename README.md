@@ -1,126 +1,167 @@
-# Decodify: Decode December Online Preliminary Starter
+# Decodify: Corrupted Signal
 
-Decodify is a 2D Phaser 3 + TypeScript platformer starter kit for the **Decode December: Online Preliminary Hackathon** (5 hours, top 50 teams qualify for the Onsite Final).
+**Decodify** is our entry for the **Decode December 2026 Online Preliminary Hackathon**, built on the Decodify starter (Phaser 3 + TypeScript + Vite).
 
-Two levels, three lives, coins, stompable enemies, springs, moving platforms, NPCs with dialogue, a level validator, and a live physics tuning panel already work out of the box. Every feature is either JSON data or a small module you can extend.
+A virus called **The Corruptor** has scrambled the network. You play **Bit**, a glowing ball of data that rolls and bounces. Every level hides a secret **code word**: fly through the **Data Rings** to decode it letter by letter, open the **Cipher Gate**, and grow stronger with a new ability after every level, until you face The Corruptor in a three-phase boss fight. It is all wrapped in a retro handheld look, with every sprite and sound generated in code.
 
-## Prerequisites and quickstart
+**Team:** mahi · emon · tareq
 
-Install **Node 22.12+ LTS** before the hackathon starts (`node -v` to verify).
+**Play online:** _see the live URL in the submission form (Vercel)_
+
+## Quick start
+
+Node **22.12+** is required (`node -v`).
 
 ```bash
 npm install
 npm run dev
 ```
 
-On Windows PowerShell, if `npm` fails with a script execution policy error, run `npm.cmd` (or use Command Prompt or Git Bash). Open the printed URL, press Enter twice, and play.
+Open the printed URL, press **Enter** on the title, then **Enter** on Level Select. Judges: press **`U`** on Level Select to unlock every level **and every ability** at once.
 
-## Keep the name
-
-The game must remain named **Decodify** across the title screen, browser tab (`index.html`), this README heading, and `package.json`. Change the levels, hero, story, mechanics, art, and audio, but keep the name so judging compares every team against the same baseline.
+On Windows PowerShell, use `npm.cmd install` / `npm.cmd run dev` / `npm.cmd run check` if scripts are blocked.
 
 ## Controls
 
-| Action | Keys |
-| :--- | :--- |
-| Move | `A` / `D` or Left / Right |
-| Jump | `Space`, `W`, `Z`, or Up |
-| Pause | `Esc` or `P` |
-| Restart level | `R` |
-| Unlock all levels (Level Select) | `U` |
-| Tuning panel | `~` (backtick) |
-| Erase saved progress | `R` twice on the title screen |
+| Action                                         | Keys                                           |
+| :--------------------------------------------- | :--------------------------------------------- |
+| Roll left / right                              | `←` `→` or `A` `D`                             |
+| Jump (and confirm in menus)                    | `Space`, `W`, `Z`, `↑`                         |
+| Drop through a one-way platform                | hold `↓` or `S` on it                          |
+| **Charged Bounce** (after 1-1)                 | hold `↓` on solid ground, then jump            |
+| **Shift Size** (after 1-2)                     | `C`: small ↔ normal (from big: back to normal) |
+| **Double Bounce** (after 2-1)                  | jump again in mid-air                          |
+| **Ground Slam** (after 2-2)                    | `↓` in mid-air                                 |
+| **Dash** (after 2-3)                           | `X` or `Shift`                                 |
+| Pause / resume, then quit                      | `Esc` or `P`, then `Q`                         |
+| Restart level                                  | `R`                                            |
+| Mute / unmute (saved)                          | `M`                                            |
+| LCD mode: green screen + scanlines (saved)     | `L`                                            |
+| Handheld frame on / off (saved)                | `F`                                            |
+| Live physics tuning panel                      | `~` / `` ` ``                                  |
+| Unlock all levels and abilities (Level Select) | `U`                                            |
+| Quick-play a level (Level Select)              | `1`–`9`                                        |
+| Reset saved progress (Title, press twice)      | `R`                                            |
 
-Touch devices get on-screen controls automatically. The base game ships silent on purpose; adding sound and music is [Challenge 11](docs/CHALLENGES.md#challenge-11--give-it-a-voice).
+## Levels
 
-## Hackathon rules and judging
+Seven levels in three worlds. Five are brand new; the two starter levels were rebuilt for the ball.
 
-- **Time and cutoff:** 5 hours. The top 50 teams qualify for the Onsite Final.
-- **AI coding assistants:** Cursor, Copilot, Claude, Codex, and similar tools are allowed. Test and understand every change you submit.
-- **Originality rule:** Copying tutorial examples from [docs/CHALLENGES.md](docs/CHALLENGES.md) (`Bouncer`, `Gem`, `npc.keeper`) unchanged only meets the minimum `R3`/`R4` baseline. High Creativity scores require original mechanics, enemies, level design, or visual identity.
-- **Deliverables:** Your GitHub repository (or project folder), a **2 to 5 minute demo or explanatory video** showing your changes and gameplay, and a short change summary in your README (plus offline AI proof if you implement the AI track; a live URL is optional).
+| #   | Level                      | World / theme           | What it teaches                                                         | Code word             | Unlocks           |
+| :-- | :------------------------- | :---------------------- | :---------------------------------------------------------------------- | :-------------------- | :---------------- |
+| 1-1 | **First Bounce** (rebuilt) | Signal Valley / `lcd`   | Rolling, jumping, Data Rings, the locked gate, meet ORACLE              | `HI`                  | Charged Bounce    |
+| 1-2 | **Squeeze** (rebuilt)      | Signal Valley / `lcd`   | Size pads, one-tile tunnels, checkpoints, moving platform               | `GO`                  | Shift Size        |
+| 2-1 | **Data Stream**            | Amber Network / `amber` | Streams: big Bit floats up, small sinks; shrink to drop under the floor | `BOOT`                | Double Bounce     |
+| 2-2 | **Overclock**              | Amber Network / `amber` | Long gaps, drones, power capsules                                       | `FLIP`                | Ground Slam       |
+| 2-3 | **Crack the Code**         | Amber Network / `amber` | A vertical descent: slam through six cracked floors                     | `DECODE`              | Dash              |
+| 2-4 | **Firewall**               | Amber Network / `amber` | Everything together: dash gaps, a tunnel, a stream, a sealed chamber    | `CIPHER`              | Armour (+1 heart) |
+| 3-1 | **Virus Core**             | The Core / `alert`      | Boss fight: The Corruptor                                               | (`DECODED` on defeat) | —                 |
 
-### Scoring rubric (100% Base + Up to 15% Bonus)
+Each level has a hidden **Root Gem** (◆), and each needs a different trick to reach: a spring behind the start, a secret shaft only small Bit fits, the top of a stream, a perch for a charged double bounce, a sealed room under a cracked roof…
 
-| Criterion | Weight | What judges look for |
-| :--- | :---: | :--- |
-| Gameplay and Fun | 30% | Playable, readable, fair progression, enjoyable for a first-time player |
-| Technical Execution | 25% | Clean data-driven code, zero console errors, passes `npm run check` |
-| Creativity and Identity | 25% | Original mechanics, enemies, level ideas, art, or theme |
-| Craft and Polish | 20% | Controls, visual readability, juice, feedback, audio |
-| AI Integration (Optional Bonus) | Up to +15% | Runtime AI feature (dialogue, levels, cast) with graceful offline fallback |
+## Custom mechanics and entities
 
-A strong non-AI game competes at full 100% weight. If you add AI, the game must still boot and finish with the AI gateway switched off.
+Everything below is ours; none of it is the docs' `Bouncer` or `Gem` example.
 
-## What is in the box
+| Mechanic                                                                                                                        | Level JSON `type`                     | Code                                         |
+| :------------------------------------------------------------------------------------------------------------------------------ | :------------------------------------ | :------------------------------------------- |
+| **Bit, the data ball**: momentum rolling, landing rebound, squash and stretch, three sizes, one orbiting glow notch per ability | (the player)                          | `src/entities/Ball.ts`                       |
+| **Getting stronger level by level**: six abilities, one per level cleared                                                       | level field `"upgrade"`               | `src/systems/Upgrades.ts`                    |
+| **Data Rings + Cipher Gate**: each ring is one letter; the gate opens when the word is decoded                                  | `ring`, `goal` with `"locked": true`  | `src/entities/Ring.ts`, `Goal.ts`            |
+| **Checkpoints**: respawn point that also keeps the rings and coins you had                                                      | `checkpoint`                          | `src/entities/Checkpoint.ts`                 |
+| **Size pads**: compress / restore / decompress Bit                                                                              | `pad.size` (`to`: small, normal, big) | `src/entities/SizePad.ts`                    |
+| **Data streams**: big floats, normal drifts, small sinks                                                                        | `zone.stream` (`w`, `h` in tiles)     | `src/entities/Stream.ts`                     |
+| **Cracked blocks**: break under a Ground Slam (or big Bit landing hard)                                                         | `block.cracked`                       | `src/entities/CrackedBlock.ts`               |
+| **Glitch blocks**: blink out of existence in boss phase 3                                                                       | `block.glitch`                        | `src/entities/GlitchBlock.ts`                |
+| **Security drone**: flying enemy on a path                                                                                      | `enemy.drone`                         | `src/entities/enemies/Drone.ts`              |
+| **Root Gems**: hidden, saved at once; 3 = +1 boss heart, 5 = ORACLE boss tip, 7 = golden Bit + true ending                      | `gem.root`                            | `src/entities/RootGem.ts`                    |
+| **Power Capsules**: Shield (blocks one hit), Overclock (8 s faster and higher), Magnet (10 s, pulls coins and rings)            | `powerup` (`kind`)                    | `src/entities/PowerCapsule.ts`               |
+| **ORACLE**: AI terminal NPC with offline lines                                                                                  | `npc.oracle`                          | `src/entities/Oracle.ts`, `src/ai/oracle.ts` |
+| **The Corruptor**: 3-phase boss (bombs, crash + exposed core, shockwaves, drones, glitching floor), checkpoint per phase        | `boss.corruptor` (`hp`)               | `src/entities/boss/`                         |
 
-- **1-1 "First Steps"** and **1-2 "The Toolkit"**, plus `_template.json` for new levels.
-- **Procedural canvas art** in `src/core/textures.ts`, plus ready-to-load PNG examples in `public/assets/`.
-- **Live tuning panel** (`~`) to adjust gravity, jump height, and acceleration during play.
-- **Level validator** (`npm run validate`) checking ragged maps, unknown legend characters, spawns inside walls, and missing goals.
-- **Unit and E2E tests** via Vitest and Playwright (`tests/`).
-- **Optional AI seam** in `src/ai/client.ts` (`ask`, `askJson`, `askLines`, `25 s` timeout) wired through Vite's `/llm` dev proxy for FreeLLMAPI or any OpenAI-compatible `/v1` endpoint. Read [docs/AI.md](docs/AI.md) before using it.
+Level authors are protected by the validator: `npm run validate` rejects a ring whose letter is not in the code word, a missing ring, a locked gate with nothing to unlock it (softlock), and bad pad / power-up / upgrade values. All object types are documented in [docs/LEVEL_FORMAT.md](docs/LEVEL_FORMAT.md).
 
-## Project map
+## Polish and feedback
 
-```text
-src/
-  main.ts                 Phaser config + scene list
-  types.ts                shared, Phaser-free data types
-  ai/client.ts            optional OpenAI-compatible client (unused by default)
-  config/                 game size, depth, physics tuning, themes
-  core/                   event bus, entity registry, procedural art, animations
-  content/                hero spec + custom entity registrations
-  data/legend.ts          map character -> tile kind rules
-  entities/               Player, Enemy, Walker, Coin, Npc, Goal, MovingPlatform
-  levels/                 worlds.ts + world1/*.json
-  scenes/                 Boot, Title, LevelSelect, Game, HUD, Pause, Result
-  systems/                input, save, run state, level builder
-  ui/                     Button, TuningPanel, TouchControls
-  utils/                  math, level validation
-public/
-  assets/                 custom character PNGs
-  audio/                  optional sound files (Challenge 11)
-scripts/
-  validate-levels.ts      level JSON validator
-  verify-submission.ts    one-command pre-submission check (npm run check)
-docs/                     CHALLENGES.md, CHARACTERS.md, AI.md, EXTENDING.md, LEVEL_FORMAT.md, TUNING.md, ASSETS.md, Decodify_Problem_Statement.pdf
-```
+- **Retro handheld presentation**: the game sits in a CSS handheld frame (`F`), with an optional LCD mode (`L`) that tints the screen green and adds scanlines.
+- **Three new pixel themes** (`lcd`, `amber`, `alert`) with tinted pixel-block tiles, stepped pixel hills and drifting binary rain.
+- **Sound**: 23 retro sound effects synthesised with Web Audio at runtime (`src/systems/Sfx.ts`), no audio files; `M` mutes.
+- **HUD**: code word that flashes as letters decode, level timer, death counter, hearts (3 or 4), active power-up bar, boss health bar with phases, ORACLE online/offline badge.
+- **Result screen**: time, coins, deaths, an **S/A/B/C rank**, best time and rank, and an **"UPGRADE UNLOCKED"** card.
+- **Juice**: hitstop on stomps and boss hits, landing dust, dash afterimages, screen shake and flashes, a glitching title logo.
+- **Level Select** shows all three worlds, each level's best time, rank and gem, your gem total and your abilities.
+- **Ending scene** with stats and credits, plus a golden true ending for all 7 gems.
 
-## Common tasks
+## Starter bugs we fixed
 
-| I want to... | Do this |
-| :--- | :--- |
-| Draw a character | Put art in `public/assets/`, load in `PreloadScene`, point a texture key at it |
-| Change the hero's look | Draw a 256x32 sheet and point `PLAYER_SPEC.texture` at it |
-| Change how the hero moves | Subclass `Player` and return it from `createPlayer` |
-| Add an NPC | Add `"type": "npc.keeper"` in level JSON, or register a type in `src/content/index.ts` |
-| Add an enemy | Copy `Walker`, change `tick()`, register in `src/content/index.ts` |
-| Add a level | Copy `_template.json`, import and add it in `src/levels/worlds.ts` |
-| Change physics feel | Press `~` and tune live, then copy values into `src/config/physics.ts` |
-| Add sound | Follow [CHALLENGES.md](docs/CHALLENGES.md#challenge-11--give-it-a-voice) |
-| Add runtime AI (Bonus) | Follow [docs/AI.md](docs/AI.md) |
+The brief called the starter "buggy, bad UX". We found and fixed:
+
+| #   | Bug                                                                                                                                                     | Fix                                                                                    |
+| :-- | :------------------------------------------------------------------------------------------------------------------------------------------------------ | :------------------------------------------------------------------------------------- |
+| B1  | Dying kept the coins and score from the failed attempt while every coin respawned, so you could farm points by dying                                    | Each attempt rolls back to the level start or last checkpoint (`GameState.retryLevel`) |
+| B2  | Result screen showed the whole run's coins as "coins collected" for the level                                                                           | Shows level coins and run coins separately                                             |
+| B3  | A new HUD toast was hidden early by the previous toast's fade timer                                                                                     | The old timer is cancelled                                                             |
+| B4  | Level Select ran off-screen with more than 3 levels or more than 1 world                                                                                | One row per world, smaller cards                                                       |
+| B5  | Level Select ignored `A`/`D` and `W`/`Z`/`↑`                                                                                                            | Added                                                                                  |
+| B6  | Losing the last heart to an enemy did not kill you; you kept control and could still finish                                                             | Goes through the normal death path                                                     |
+| B7  | The HUD pause button worked during the death and level-complete animations                                                                              | Shares the game scene's pause guard                                                    |
+| B8  | A jump pressed while paused fired on resume                                                                                                             | Input cleared on resume                                                                |
+| B9  | Title said "a platformer starter kit · Workshop build 0.1"                                                                                              | Our title and version                                                                  |
+| B10 | No sound, no mute                                                                                                                                       | `Sfx.ts` + `M`                                                                         |
+| B11 | Enemies that fell off the map were never removed                                                                                                        | Removed below the level                                                                |
+| B12 | Riding a moving platform only checked `blocked.down` (a body resting on a body reports `touching`)                                                      | Checks both                                                                            |
+| B13 | `↓`/`S` "drop through one-way platforms" was in the controls but never implemented                                                                      | Implemented                                                                            |
+| B14 | `InputManager` called `preventDefault()` before Phaser saw the key, and Phaser ignores prevented events, so `←`/`→`/`Space` did nothing on Level Select | Phaser's own `keyboard.capture` blocks page scrolling instead                          |
+
+## AI feature: ORACLE (optional bonus track), and how it behaves offline
+
+ORACLE uses `askLines` from `src/ai/client.ts` (any OpenAI-compatible `/v1` endpoint, e.g. FreeLLMAPI) in three ways:
+
+1. **The ORACLE terminal** in 1-1 greets Bit with lines that react to deaths, time and abilities.
+2. **Adaptive hints**: after 3 deaths in the same area (within 6 tiles), ORACLE gives a hint for that spot.
+3. **Boss taunts**: The Corruptor taunts Bit at the start of each phase.
+
+**Offline behaviour (judges run without keys):**
+
+- The game is complete without AI. Every AI call has a hand-written fallback: the ORACLE `lines` and level `hints` in the level JSON, and three built-in boss taunts.
+- Order of preference: fresh AI reply → the last good AI reply cached in `localStorage` → the built-in text. The HUD badge says which: `ORACLE ● online`, `○ offline (cached lines)` or `○ offline (built-in lines)`.
+- Nothing ever waits on the model. Requests run in the background; hints and taunts show the fallback after at most 4 s / 3 s; results are applied only if the level is still running. Only one request runs at a time.
+- Model output is treated as untrusted: at most 3 lines of 90 characters, markdown stripped, and any line with a link or key-like text dropped.
+- A production build with no `VITE_AI_BASE_URL` makes **no network request at all** and goes straight to the built-in lines.
+
+To try it online: copy `.env.example` to `.env.local` (never committed), set `VITE_AI_BASE_URL`, `VITE_AI_API_KEY`, `VITE_AI_MODEL` (or run FreeLLMAPI on `localhost:3001` and keep the default `/llm/v1` dev proxy), then `npm run dev`. Stop the gateway and the game keeps running on fallbacks.
+
+## Asset credits
+
+All art (Bit, tiles, rings, gate, drones, the boss, backgrounds) is drawn at runtime with the Canvas 2D API in `src/core/textures.ts` and `src/core/background.ts`, and all sound is synthesised at runtime with the Web Audio API in `src/systems/Sfx.ts`, by the team. No external image, font or audio files are used. Built on the Decodify starter kit by Forkship (Phaser 3.90, MIT-licensed Phaser).
+
+## Project map (what we added)
+
+| Path                                      | What                                                                                               |
+| :---------------------------------------- | :------------------------------------------------------------------------------------------------- |
+| `src/entities/Ball.ts`                    | Bit: movement, abilities, sizes, power-ups, rendering                                              |
+| `src/entities/*.ts`, `src/entities/boss/` | Rings, gate, checkpoints, pads, streams, blocks, drone, gems, capsules, ORACLE, boss               |
+| `src/systems/Upgrades.ts`, `Abilities.ts` | Abilities earned per level (pure + save-backed)                                                    |
+| `src/systems/Progress.ts`                 | Code word decoding, ranks, time format, death clustering (pure)                                    |
+| `src/systems/GameState.ts`                | Attempts, checkpoints, rings, timer, deaths                                                        |
+| `src/systems/Sfx.ts`                      | Synth sound effects + mute                                                                         |
+| `src/ai/oracle.ts`                        | ORACLE: prompts, cache, fallbacks, sanitising                                                      |
+| `src/ui/Display.ts`, `index.html`         | Handheld frame and LCD mode                                                                        |
+| `src/scenes/`                             | HUD, Result (rank + upgrade card), Level Select (grid), Ending                                     |
+| `src/levels/world1–3/`                    | The seven levels                                                                                   |
+| `tests/unit/`                             | 52 unit tests (upgrades, ranks, decoding, validator rules, save, ORACLE fallback, sound, attempts) |
 
 ## Scripts and submission check
 
-Run `npm run check` before submitting. It verifies that the `Decodify` name is intact, checks `src/` for hardcoded API keys, and runs `validate`, `typecheck`, `test`, and `build`.
+| Command                             | What it does                                                                |
+| :---------------------------------- | :-------------------------------------------------------------------------- |
+| `npm run dev`                       | Vite dev server (with the `/llm` AI proxy)                                  |
+| `npm run check`                     | Decodify identity check, key scan, `validate`, `typecheck`, `test`, `build` |
+| `npm run validate`                  | Validate every level JSON (including the Decodify rules)                    |
+| `npm test`                          | Vitest unit tests                                                           |
+| `npm run test:e2e`                  | Playwright smoke tests (boot, play, decode 1-1, next level)                 |
+| `npm run build` / `npm run preview` | Static build into `dist/` / serve it                                        |
 
-| Command | What it does |
-| :--- | :--- |
-| `npm run dev` | Start Vite dev server with hot reload |
-| `npm run check` | Run Decodify identity check, secret scan, `validate`, `typecheck`, `test`, and `build` |
-| `npm run build` | Type-check and build static files into `dist/` |
-| `npm run preview` | Serve the production build locally |
-| `npm run typecheck` | Run `tsc --noEmit` |
-| `npm test` | Run Vitest unit tests |
-| `npm run test:e2e` | Run Playwright smoke test (`npx playwright install chromium` once) |
-| `npm run validate` | Validate every level JSON |
-| `npm run format` | Run Prettier across the project |
+## Deploying
 
-## Deploying (optional)
-
-`vite.config.ts` sets `base: './'`, so `dist/` works on Vercel, Netlify, or GitHub Pages. Never commit `.env.local` or put real provider keys in `VITE_` variables.
-
-## Note for organizers and judges
-
-Read [docs/Decodify_Problem_Statement.pdf](docs/Decodify_Problem_Statement.pdf) and [docs/CHALLENGES.md](docs/CHALLENGES.md) before kickoff. On Level Select, press **`U`** to unlock every level in a team's build immediately so you can reach custom levels in seconds.
+`vite.config.ts` sets `base: './'`, so `dist/` works on any static host. `vercel.json` builds with `npm run build` and serves `dist/`. The hosted build runs ORACLE in offline mode (no keys are ever shipped).

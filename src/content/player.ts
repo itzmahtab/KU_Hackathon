@@ -1,4 +1,5 @@
-import { Player } from '@/entities/Player';
+import { Ball } from '@/entities/Ball';
+import type { UpgradeId } from '@/systems/Upgrades';
 import type { GameScene } from '@/scenes/GameScene';
 
 /**
@@ -31,22 +32,30 @@ export interface PlayerSpec {
   runFrameRate: number;
 }
 
+/**
+ * Decodify: Corrupted Signal. The hero is Bit, a data ball (src/entities/Ball.ts).
+ * Its sheet is 3 frames of 64×64: 0 normal, 1 charging, 2 hurt. The starter's
+ * running hero art is still generated (texture "hero") if you want it back.
+ */
 export const PLAYER_SPEC: PlayerSpec = {
-  // TODO(workshop): change this to your own spritesheet key (challenge 4).
-  texture: 'hero',
-  body: { width: 16, height: 24, offsetX: 8, offsetY: 5 },
+  texture: 'bit',
+  body: { width: 56, height: 56, offsetX: 4, offsetY: 4 },
   anims: {
     idle: [0],
-    run: [1, 2, 3, 4],
-    jump: [5],
-    fall: [6],
-    hurt: [7],
+    run: [0],
+    jump: [0],
+    fall: [0],
+    hurt: [2],
   },
-  runFrameRate: 12,
+  runFrameRate: 6,
 };
 
-/** Swap this for your own subclass to change how the hero moves. */
-export function createPlayer(scene: GameScene, x: number, y: number): Player {
-  // TODO(workshop): return your own Player subclass here (challenge 8).
-  return new Player(scene, x, y, PLAYER_SPEC);
+/** Bit gets the abilities unlocked so far. */
+export function createPlayer(
+  scene: GameScene,
+  x: number,
+  y: number,
+  upgrades: Set<UpgradeId> = new Set(),
+): Ball {
+  return new Ball(scene, x, y, PLAYER_SPEC, upgrades);
 }

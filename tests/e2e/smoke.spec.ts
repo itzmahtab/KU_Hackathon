@@ -51,6 +51,14 @@ async function bootToLevel(page: Page): Promise<void> {
   expect(scenes).toContain('Hud');
 }
 
+async function teleportToGoal(page: Page): Promise<void> {
+  await page.evaluate(() => {
+    const game = (window as { __DECODIFY__?: any }).__DECODIFY__;
+    const scene = game.scene.getScene('Game');
+    scene.player.body.reset(scene.level.goal.x, scene.level.goal.y - 30);
+  });
+}
+
 test('boots, starts 1-1, and survives movement input', async ({ page }) => {
   const errors = collectErrors(page);
   await bootToLevel(page);
@@ -68,14 +76,28 @@ test('completing 1-1 unlocks 1-2 and Enter starts the next level', async ({ page
   const errors = collectErrors(page);
   await bootToLevel(page);
 
-  // Move the player onto the goal instead of playing the whole level. This
-  // tests the completion -> save -> next-level path without a long input
-  // sequence that would be brittle.
-  await page.evaluate(() => {
+  // The Cipher Gate stays locked until every Data Ring is collected.
+  await teleportToGoal(page);
+  await page.waitForTimeout(600);
+  expect(await activeScenes(page)).toContain('Game');
+
+  // Fly through each ring (teleporting, to keep the test short and stable),
+  // then onto the now-open gate.
+  const ringSpots = await page.evaluate(() => {
     const game = (window as { __DECODIFY__?: any }).__DECODIFY__;
     const scene = game.scene.getScene('Game');
-    scene.player.body.reset(scene.level.goal.x, scene.level.goal.y - 30);
+    return (scene.levelDef.objects as Array<{ type: string; x: number; y: number }>)
+      .filter((o) => o.type === 'ring')
+      .map((o) => scene.level.tileToWorld(o.x, o.y));
   });
+  for (const spot of ringSpots) {
+    await page.evaluate(({ x, y }) => {
+      const game = (window as { __DECODIFY__?: any }).__DECODIFY__;
+      game.scene.getScene('Game').player.body.reset(x, y);
+    }, spot);
+    await page.waitForTimeout(250);
+  }
+  await teleportToGoal(page);
 
   await page.waitForFunction(
     () => (window as { __DECODIFY__?: any }).__DECODIFY__.scene.isActive('Result'),

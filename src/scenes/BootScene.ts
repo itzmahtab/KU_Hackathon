@@ -84,13 +84,37 @@ export class TitleScene extends Phaser.Scene {
   }
 
   create(): void {
-    const theme = resolveTheme('meadow');
+    const theme = resolveTheme('lcd');
     createBackground(this, theme, GAME.WIDTH);
 
     const centerX = GAME.WIDTH / 2;
 
+    // A red/cyan "glitch" ghost behind the logo.
+    for (const [dx, color] of [
+      [-3, '#ff3a5c'],
+      [3, '#3fd9ff'],
+    ] as const) {
+      const ghost = this.add
+        .text(centerX + dx, 140, 'DECODIFY', {
+          fontFamily: GAME.FONT,
+          fontSize: '72px',
+          fontStyle: 'bold',
+          color,
+        })
+        .setOrigin(0.5)
+        .setAlpha(0.55);
+      this.tweens.add({
+        targets: ghost,
+        x: centerX - dx,
+        duration: 90,
+        yoyo: true,
+        repeat: -1,
+        repeatDelay: 2400 + (dx > 0 ? 700 : 0),
+      });
+    }
+
     this.add
-      .text(centerX, 150, 'DECODIFY', {
+      .text(centerX, 140, 'DECODIFY', {
         fontFamily: GAME.FONT,
         fontSize: '72px',
         fontStyle: 'bold',
@@ -102,29 +126,34 @@ export class TitleScene extends Phaser.Scene {
       .setShadow(0, 6, '#00000055', 12);
 
     this.add
-      .text(centerX, 214, 'CORRUPTED SIGNAL', {
-        fontFamily: GAME.FONT,
-        fontSize: '20px',
-        color: '#eaf3ff',
+      .text(centerX, 202, 'C O R R U P T E D   S I G N A L', {
+        fontFamily: GAME.MONO,
+        fontSize: '18px',
+        fontStyle: 'bold',
+        color: '#2e4a1e',
       })
       .setOrigin(0.5);
 
-    const hero = this.add.sprite(centerX, 300, PLAYER_SPEC.texture, 0).setScale(3);
-    hero.play('player-run');
+    // Bit bounces on the title screen.
+    const hero = this.add.sprite(centerX, 300, PLAYER_SPEC.texture, 0).setScale(1.1);
     this.tweens.add({
       targets: hero,
-      y: 284,
-      duration: 420,
+      y: 268,
+      duration: 380,
       yoyo: true,
       repeat: -1,
-      ease: 'Sine.easeInOut',
+      ease: 'Sine.easeOut',
     });
+    this.tweens.add({ targets: hero, angle: 360, duration: 1800, repeat: -1 });
 
     this.add
-      .text(centerX, 392, 'Press ENTER or tap to play', {
+      .text(centerX, 380, 'Press ENTER or tap to play', {
         fontFamily: GAME.FONT,
         fontSize: '24px',
-        color: '#ffd166',
+        fontStyle: 'bold',
+        color: '#ffffff',
+        stroke: '#2e4a1e',
+        strokeThickness: 6,
       })
       .setOrigin(0.5)
       .setShadow(0, 3, '#00000066', 6);
@@ -133,11 +162,11 @@ export class TitleScene extends Phaser.Scene {
       .text(
         centerX,
         444,
-        'A/D ←→ move    SPACE jump    ↓ drop    ESC pause    M mute    ~ tuning',
+        '←→ / A D roll   SPACE jump   ↓ drop   ESC pause   M mute   L LCD   F frame   ~ tuning',
         {
           fontFamily: GAME.MONO,
           fontSize: '13px',
-          color: '#dbe7ff',
+          color: '#1f3313',
         },
       )
       .setOrigin(0.5);
@@ -146,7 +175,7 @@ export class TitleScene extends Phaser.Scene {
       .text(centerX, GAME.HEIGHT - 28, FOOTER, {
         fontFamily: GAME.MONO,
         fontSize: '12px',
-        color: '#c9d6e8',
+        color: '#1f3313',
       })
       .setOrigin(0.5);
 
@@ -167,7 +196,7 @@ export class TitleScene extends Phaser.Scene {
       this.footer.setText('Press R again to erase saved progress').setColor('#ffb4b4');
       this.time.delayedCall(2500, () => {
         this.resetArmed = false;
-        this.footer.setText(FOOTER).setColor('#c9d6e8');
+        this.footer.setText(FOOTER).setColor('#1f3313');
       });
       return;
     }

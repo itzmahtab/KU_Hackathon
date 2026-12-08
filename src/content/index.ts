@@ -4,6 +4,18 @@ import { Goal } from '@/entities/Goal';
 import { MovingPlatform } from '@/entities/MovingPlatform';
 import { Npc } from '@/entities/Npc';
 import { Walker } from '@/entities/enemies/Walker';
+import { GAME } from '@/config/game';
+import { Checkpoint } from '@/entities/Checkpoint';
+import { CrackedBlock } from '@/entities/CrackedBlock';
+import { GlitchBlock } from '@/entities/GlitchBlock';
+import { Oracle } from '@/entities/Oracle';
+import { isPowerKind, PowerCapsule } from '@/entities/PowerCapsule';
+import { Ring } from '@/entities/Ring';
+import { RootGem } from '@/entities/RootGem';
+import { isBallSize, SizePad } from '@/entities/SizePad';
+import { Stream } from '@/entities/Stream';
+import { Corruptor } from '@/entities/boss/Corruptor';
+import { Drone } from '@/entities/enemies/Drone';
 
 /**
  * ┌──────────────────────────────────────────────────────────────────┐
@@ -46,40 +58,58 @@ registerEntity('npc.keeper', (scene, spec) => {
 });
 
 /* ------------------------------------------------- PARTICIPANT ZONE ___ */
+/*  Decodify: Corrupted Signal. Every type below is documented in          */
+/*  docs/LEVEL_FORMAT.md and checked by `npm run validate`.                */
 
-// TODO(workshop): register your NPC here (challenge 1).
-// TODO(workshop): register your enemy here (challenge 2).
-// TODO(workshop): register your collectible here (challenge 6).
-//
-// One line each. The walkthroughs are in docs/CHALLENGES.md.
-//
-// Pattern:
-//   import { MyThing } from '@/entities/MyThing';
-//   registerEntity('my.thing', (scene, spec) => new MyThing(scene, spec.x, spec.y));
+registerEntity('ring', (scene, spec) => {
+  return new Ring(scene, spec.x, spec.y, Number(spec.index ?? 0), String(spec.letter ?? '?'));
+});
 
-/**
- * A second NPC type. Copy this pattern for your own characters.
- *
- *   import { Npc } from '@/entities/Npc';
- *
- *   registerEntity('npc.smith', (scene, spec) =>
- *     new Npc(scene, spec.x, spec.y, {
- *       name: 'Smith',
- *       lines: ['I fix things.', 'Mostly things I broke.'],
- *     }),
- *   );
- *
- * Then in any level JSON:
- *
- *   { "type": "npc.smith", "x": 12, "y": 13 }
- */
+registerEntity('checkpoint', (scene, spec) => new Checkpoint(scene, spec.x, spec.y));
 
-/**
- * Your first enemy. Copy `Walker` (src/entities/enemies/Walker.ts) to a new
- * file, change how it moves, then register it here.
- *
- *   import { MySlime } from '@/entities/enemies/MySlime';
- *   registerEntity('enemy.slime', (scene, spec) => new MySlime(scene, spec.x, spec.y));
- */
+registerEntity('pad.size', (scene, spec) => {
+  return new SizePad(scene, spec.x, spec.y, isBallSize(spec.to) ? spec.to : 'normal');
+});
 
-// Nothing else needed: importing this file runs the registrations.
+registerEntity('zone.stream', (scene, spec) => {
+  // Placed by the top-left tile; the loader gave us that tile's centre.
+  const half = GAME.TILE_SIZE / 2;
+  return new Stream(scene, spec.x - half, spec.y - half, Number(spec.w ?? 2), Number(spec.h ?? 4));
+});
+
+registerEntity('block.cracked', (scene, spec) => new CrackedBlock(scene, spec.x, spec.y));
+
+registerEntity('block.glitch', (scene, spec) => {
+  return new GlitchBlock(scene, spec.x, spec.y, spec.always === true, Number(spec.offset ?? 0));
+});
+
+registerEntity('enemy.drone', (scene, spec) => {
+  return new Drone(
+    scene,
+    spec.x,
+    spec.y,
+    Number(spec.dx ?? 0),
+    Number(spec.dy ?? 0),
+    Number(spec.speed ?? 70),
+  );
+});
+
+registerEntity('gem.root', (scene, spec) => new RootGem(scene, spec.x, spec.y));
+
+registerEntity('powerup', (scene, spec) => {
+  return new PowerCapsule(scene, spec.x, spec.y, isPowerKind(spec.kind) ? spec.kind : 'shield');
+});
+
+registerEntity('npc.oracle', (scene, spec) => {
+  return new Oracle(
+    scene,
+    spec.x,
+    spec.y,
+    String(spec.name ?? 'ORACLE'),
+    Array.isArray(spec.lines) ? spec.lines.map(String) : ['...signal weak...'],
+  );
+});
+
+registerEntity('boss.corruptor', (scene, spec) => {
+  return new Corruptor(scene, spec.x, spec.y, Math.max(3, Number(spec.hp ?? 9)));
+});

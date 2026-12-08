@@ -10,6 +10,24 @@ export interface StorageLike {
 export interface BestEntry {
   coins: number;
   score: number;
+  /**
+   * Optional fields added for Decodify: Corrupted Signal. They are optional
+   * so saves from the plain starter keep loading (no version bump needed).
+   */
+  /** Fastest clear, ms. */
+  timeMs?: number;
+  /** Best rank letter (S best). */
+  rank?: string;
+  /** The level's hidden Root Gem was found. */
+  gem?: boolean;
+}
+
+const RANK_ORDER = ['C', 'B', 'A', 'S'];
+
+function betterRank(a?: string, b?: string): string | undefined {
+  if (!a) return b;
+  if (!b) return a;
+  return RANK_ORDER.indexOf(a) >= RANK_ORDER.indexOf(b) ? a : b;
 }
 
 export interface SaveData {
@@ -117,11 +135,43 @@ export class SaveManager {
 
   recordBest(levelId: string, entry: BestEntry): void {
     const previous = this.data.best[levelId];
-    this.data.best[levelId] = {
+    const next: BestEntry = {
       coins: Math.max(previous?.coins ?? 0, entry.coins),
       score: Math.max(previous?.score ?? 0, entry.score),
     };
+    const times = [previous?.timeMs, entry.timeMs].filter(
+      (t): t is number => typeof t === 'number',
+    );
+    if (times.length > 0) next.timeMs = Math.min(...times);
+    const rank = betterRank(previous?.rank, entry.rank);
+    if (rank) next.rank = rank;
+    if (previous?.gem || entry.gem) next.gem = true;
+    this.data.best[levelId] = next;
     this.persist();
+  }
+
+  /** Record that a level's Root Gem was found. Returns false if it already was. */
+  markGem(levelId: string): boolean {
+    const previous = this.data.best[levelId];
+    if (previous?.gem) return false;
+    this.data.best[levelId] = { ...(previous ?? { coins: 0, score: 0 }), gem: true };
+    this.persist();
+    return true;
+  }
+
+  hasGem(levelId: string): boolean {
+    return this.data.best[levelId]?.gem === true;
+  }
+
+  /** How many Root Gems have been found, optionally only among `levelIds`. */
+  gemCount(levelIds?: string[]): number {
+    const ids = levelIds ?? Object.keys(this.data.best);
+    return ids.filter((id) => this.hasGem(id)).length;
+  }
+
+  /** Every unlocked level id. */
+  unlockedIds(): string[] {
+    return [...this.data.unlocked];
   }
 
   reset(): void {

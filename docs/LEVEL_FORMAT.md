@@ -155,6 +155,27 @@ Example with options:
 { "type": "platform.moving", "x": 23, "y": 13, "dx": 5, "dy": 0, "speed": 90 }
 ```
 
+### Decodify: Corrupted Signal types
+
+| Type             | Extra fields                                | Behaviour                                                                        |
+| ---------------- | ------------------------------------------- | -------------------------------------------------------------------------------- |
+| `ring`           | `index`, `letter`                           | Data Ring: one letter of the level's `code`. Fly through it.                     |
+| `goal`           | `locked: true`                              | Cipher Gate stays shut until every ring is collected (or the boss is beaten).    |
+| `checkpoint`     | —                                           | Respawn point; keeps collected rings and coins.                                  |
+| `pad.size`       | `to`: `small` \| `normal` \| `big`          | Forces Bit's size. Small fits 1-tile gaps; normal needs 2.                       |
+| `zone.stream`    | `w`, `h` (tiles)                            | Placed by its **top-left** tile. Big floats up, normal drifts down, small sinks. |
+| `block.cracked`  | —                                           | Solid until hit by a Ground Slam from above (or big Bit landing hard).           |
+| `block.glitch`   | `always`, `offset` (ms)                     | Solid block that blinks out (boss phase 3, or always).                           |
+| `enemy.drone`    | `dx`, `dy`, `speed`                         | Flying patrol, ignores walls. Stomp or slam it.                                  |
+| `gem.root`       | —                                           | Hidden Root Gem (one per level).                                                 |
+| `powerup`        | `kind`: `shield` \| `overclock` \| `magnet` | Power Capsule.                                                                   |
+| `npc.oracle`     | `name`, `lines[]`                           | AI terminal; `lines` are the offline fallback.                                   |
+| `boss.corruptor` | `hp` (default 9)                            | The final boss. One per level.                                                   |
+
+New top-level fields: `"code"` (the word the rings spell), `"hints"` (offline hints for the adaptive hint system), `"upgrade"` (ability granted on clear: `charge`, `size`, `double`, `slam`, `dash`, `armour`), `"par"` (seconds for an S rank). New themes: `lcd`, `amber`, `alert`.
+
+The validator also enforces: rings spell the code exactly, ring indices are unique, a locked gate has rings or a boss to open it, and pad / power-up / upgrade values are known.
+
 ### Where an object sits
 
 Most objects are centred on their tile. Two useful exceptions:

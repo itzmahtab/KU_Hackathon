@@ -1,0 +1,109 @@
+{
+  "id": "3-1",
+  "world": 3,
+  "name": "Virus Core",
+  "theme": "alert",
+  "playerStart": {
+    "x": 3,
+    "y": 14
+  },
+  "par": 150,
+  "hint": "THE CORRUPTOR. Dodge the bombs. When it crashes down, land on the glowing core.",
+  "hints": [
+    "Wait for the crash: the core only shows while it is stunned.",
+    "A Ground Slam (\u2193 in the air) on the core deals double damage.",
+    "Phase 2: jump or dash over the shockwaves. The side platforms flicker in phase 3."
+  ],
+  "legend": {
+    "#": "solid",
+    "=": "oneway",
+    "^": "spike",
+    "S": "spring"
+  },
+  "map": [
+    "#............................#",
+    "#............................#",
+    "#............................#",
+    "#............................#",
+    "#............................#",
+    "#............................#",
+    "###..........................#",
+    "#............................#",
+    "#............................#",
+    "#............................#",
+    "#............................#",
+    "#............................#",
+    "#............................#",
+    "#............................#",
+    "#............................#",
+    "##############################",
+    "##############################"
+  ],
+  "objects": [
+    {
+      "type": "block.glitch",
+      "x": 3,
+      "y": 13,
+      "offset": 0
+    },
+    {
+      "type": "block.glitch",
+      "x": 4,
+      "y": 13,
+      "offset": 0
+    },
+    {
+      "type": "block.glitch",
+      "x": 5,
+      "y": 13,
+      "offset": 0
+    },
+    {
+      "type": "block.glitch",
+      "x": 6,
+      "y": 13,
+      "offset": 0
+    },
+    {
+      "type": "block.glitch",
+      "x": 23,
+      "y": 13,
+      "offset": 3000
+    },
+    {
+      "type": "block.glitch",
+      "x": 24,
+      "y": 13,
+      "offset": 3000
+    },
+    {
+      "type": "block.glitch",
+      "x": 25,
+      "y": 13,
+      "offset": 3000
+    },
+    {
+      "type": "block.glitch",
+      "x": 26,
+      "y": 13,
+      "offset": 3000
+    },
+    {
+      "type": "gem.root",
+      "x": 1,
+      "y": 5
+    },
+    {
+      "type": "boss.corruptor",
+      "x": 15,
+      "y": 4,
+      "hp": 9
+    },
+    {
+      "type": "goal",
+      "x": 27,
+      "y": 14,
+      "locked": true
+    }
+  ]
+}

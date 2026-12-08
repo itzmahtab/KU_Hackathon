@@ -2,6 +2,8 @@ import Phaser from 'phaser';
 import { DEPTH, GAME, SCENES } from '@/config/game';
 import { Button } from '@/ui/Button';
 import { input } from '@/systems/InputManager';
+import { currentUpgrades } from '@/systems/Abilities';
+import { UPGRADES } from '@/systems/Upgrades';
 
 /** Pause overlay. Runs above the frozen game scene. */
 export class PauseScene extends Phaser.Scene {
@@ -22,7 +24,7 @@ export class PauseScene extends Phaser.Scene {
       .setDepth(DEPTH.overlay - 1);
 
     this.add
-      .text(GAME.WIDTH / 2, 132, 'PAUSED', {
+      .text(GAME.WIDTH / 2, 96, 'PAUSED', {
         fontFamily: GAME.FONT,
         fontSize: '52px',
         fontStyle: 'bold',
@@ -33,20 +35,36 @@ export class PauseScene extends Phaser.Scene {
       .setOrigin(0.5)
       .setDepth(DEPTH.overlay);
 
-    new Button(this, GAME.WIDTH / 2, 232, 'Resume', {
+    new Button(this, GAME.WIDTH / 2, 184, 'Resume', {
       primary: true,
       onClick: () => this.resume(),
     });
-    new Button(this, GAME.WIDTH / 2, 292, 'Restart level', { onClick: () => this.restart() });
-    new Button(this, GAME.WIDTH / 2, 352, 'Quit to level select', { onClick: () => this.quit() });
+    new Button(this, GAME.WIDTH / 2, 240, 'Restart level', { onClick: () => this.restart() });
+    new Button(this, GAME.WIDTH / 2, 296, 'Quit to level select', { onClick: () => this.quit() });
 
     this.add
-      .text(GAME.WIDTH / 2, 424, 'ESC / P  resume      R  restart      Q  quit', {
+      .text(GAME.WIDTH / 2, 352, 'ESC / P  resume      R  restart      Q  quit', {
         fontFamily: GAME.MONO,
         fontSize: '13px',
         color: '#c9d6e8',
       })
       .setOrigin(0.5)
+      .setDepth(DEPTH.overlay);
+
+    // What Bit can do right now.
+    const owned = currentUpgrades();
+    const lines = owned.size
+      ? [...owned].map((id) => `${UPGRADES[id].name}: ${UPGRADES[id].how}`)
+      : ['No abilities yet. Clear levels to unlock them.'];
+    this.add
+      .text(GAME.WIDTH / 2, 386, lines.join('\n'), {
+        fontFamily: GAME.MONO,
+        fontSize: '11px',
+        color: '#9fb4cc',
+        align: 'center',
+        lineSpacing: 2,
+      })
+      .setOrigin(0.5, 0)
       .setDepth(DEPTH.overlay);
 
     this.input.keyboard?.on('keydown-ESC', () => this.resume());

@@ -34,13 +34,13 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
   readonly spec: PlayerSpec;
   dead = false;
 
-  private coyote = 0;
-  private buffer = 0;
-  private jumpCutDone = true;
-  private invulnUntil = 0;
-  private facing = 1;
+  protected coyote = 0;
+  protected buffer = 0;
+  protected jumpCutDone = true;
+  protected invulnUntil = 0;
+  protected facing = 1;
   /** Until this time, one-way platforms let the player fall through. */
-  private dropUntil = 0;
+  protected dropUntil = 0;
 
   constructor(scene: Phaser.Scene, x: number, y: number, spec: PlayerSpec) {
     super(scene, x, y, spec.texture, spec.anims.idle[0] ?? 0);

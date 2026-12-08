@@ -47,9 +47,17 @@ export interface LevelDef {
   objects?: SpawnSpec[];
   /** Short line shown when the level starts. */
   hint?: string;
+  /** The level's code word. Data Rings carry its letters; see docs/LEVEL_FORMAT.md. */
+  code?: string;
+  /** Fallback hints for the adaptive hint system (used when the AI is offline). */
+  hints?: string[];
+  /** Upgrade id this level grants when completed (see src/systems/Upgrades.ts). */
+  upgrade?: string;
+  /** Target time in seconds for an S rank. Defaults to 90. */
+  par?: number;
 }
 
-export type ThemeName = 'meadow' | 'cave' | 'dusk';
+export type ThemeName = 'meadow' | 'cave' | 'dusk' | 'lcd' | 'amber' | 'alert';
 
 /** Theme colours + which tile textures to draw. */
 export interface Theme {
@@ -58,6 +66,18 @@ export interface Theme {
   hillNear: number;
   cloud: number;
   accent: number;
+  /**
+   * Retro themes draw pixel-block tiles tinted with these colours and a
+   * stepped, binary-rain backdrop instead of the soft meadow art.
+   */
+  retro?: {
+    /** Tint for solid tiles. */
+    tile: number;
+    /** Tint for one-way platforms. */
+    oneway: number;
+    /** Colour of the floating binary digits. */
+    digits: number;
+  };
 }
 
 /** Payloads for the global event bus. Add your own events here. */
@@ -78,7 +98,28 @@ export interface GameEvents {
   toast: { text: string };
   'tuning:changed': { key: string; value: number };
   'sound:muted': { muted: boolean };
+  'ring:collected': {
+    index: number;
+    letter: string;
+    collected: number;
+    total: number;
+    word: string;
+  };
+  'gate:opened': Record<string, never>;
+  'checkpoint:reached': { x: number; y: number };
+  'player:died': { levelId: string; x: number; y: number; deaths: number };
+  'player:size': { size: BallSize };
+  'gem:found': { levelId: string; total: number };
+  'powerup:started': { kind: PowerKind; ms: number };
+  'powerup:ended': { kind: PowerKind };
+  'boss:hp': { hp: number; max: number; phase: number };
+  'boss:defeated': Record<string, never>;
+  'oracle:status': { status: OracleStatus };
 }
+
+export type BallSize = 'small' | 'normal' | 'big';
+export type PowerKind = 'shield' | 'overclock' | 'magnet';
+export type OracleStatus = 'online' | 'offline' | 'cached';
 
 /** Result handed to the ResultScene. */
 export interface RunResult {
@@ -92,4 +133,10 @@ export interface RunResult {
   lives: number;
   /** Deaths in this level. */
   deaths: number;
+  /** Time spent in the level, ms (all attempts). */
+  timeMs: number;
+  /** Rank letter for a completed level. */
+  rank?: string;
+  /** Upgrade unlocked by this clear, if it is new. */
+  newUpgrade?: string;
 }

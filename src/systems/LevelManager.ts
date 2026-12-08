@@ -8,7 +8,11 @@ import { Spikes } from '@/entities/Spikes';
 import { tileCenter } from '@/utils/math';
 import type { GameScene } from '@/scenes/GameScene';
 import type { Goal } from '@/entities/Goal';
-import type { LevelDef, TileKind } from '@/types';
+import { resolveTheme } from '@/config/theme';
+import type { LevelDef, SpawnSpec, TileKind } from '@/types';
+
+/** Decides whether an object is spawned (checkpoints skip collected ones). */
+export type SpawnFilter = (spec: SpawnSpec) => boolean;
 
 /**
  * Turns a level definition into a playable world.
@@ -39,6 +43,7 @@ export class LevelManager {
   constructor(
     private scene: GameScene,
     private def: LevelDef,
+    private filter: SpawnFilter = () => true,
   ) {
     this.tileSize = def.tileSize ?? GAME.TILE_SIZE;
     this.widthTiles = levelWidth(def);
@@ -70,6 +75,21 @@ export class LevelManager {
     return this.solidGrid.has(`${col},${row}`);
   }
 
+  /** Tile kind under a world position (null for empty). */
+  kindAtWorld(px: number, py: number): TileKind | null {
+    return this.kindAt(Math.floor(px / this.tileSize), Math.floor(py / this.tileSize));
+  }
+
+  /** Top edge (px) of the first solid or one-way tile at or below `py` in column `px`. */
+  floorBelow(px: number, py: number): number {
+    const col = Math.floor(px / this.tileSize);
+    for (let row = Math.max(0, Math.floor(py / this.tileSize)); row < this.heightTiles; row++) {
+      const kind = this.kindAt(col, row);
+      if (kind === 'solid' || kind === 'oneway') return row * this.tileSize;
+    }
+    return this.heightPx;
+  }
+
   private kindAt(x: number, y: number): TileKind | null {
     const row = this.def.map[y];
     if (!row) return null;
@@ -78,6 +98,8 @@ export class LevelManager {
   }
 
   private buildTiles(): void {
+    // Retro themes use tinted pixel blocks instead of grass and dirt.
+    const retro = resolveTheme(this.def.theme).retro;
     for (let y = 0; y < this.heightTiles; y++) {
       for (let x = 0; x < this.widthTiles; x++) {
         const kind = this.kindAt(x, y);
@@ -90,13 +112,27 @@ export class LevelManager {
           case 'solid': {
             this.solidGrid.add(`${x},${y}`);
             const exposedTop = this.kindAt(x, y - 1) !== 'solid';
-            this.scene.add
-              .image(px, py, exposedTop ? TEX.tileGrass : TEX.tileDirt)
-              .setDepth(DEPTH.tiles);
+            if (retro) {
+              this.scene.add
+                .image(px, py, exposedTop ? TEX.blockRetroTop : TEX.blockRetro)
+                .setTint(retro.tile)
+                .setDepth(DEPTH.tiles);
+            } else {
+              this.scene.add
+                .image(px, py, exposedTop ? TEX.tileGrass : TEX.tileDirt)
+                .setDepth(DEPTH.tiles);
+            }
             break;
           }
           case 'oneway':
-            this.scene.add.image(px, py, TEX.tileOneway).setDepth(DEPTH.oneway);
+            if (retro) {
+              this.scene.add
+                .image(px, py, TEX.onewayRetro)
+                .setTint(retro.oneway)
+                .setDepth(DEPTH.oneway);
+            } else {
+              this.scene.add.image(px, py, TEX.tileOneway).setDepth(DEPTH.oneway);
+            }
             break;
           case 'spike':
             this.spawned.push(new Spikes(this.scene, px, py));
@@ -154,6 +190,7 @@ export class LevelManager {
 
   private spawnObjects(): void {
     for (const spec of this.def.objects ?? []) {
+      if (!this.filter(spec)) continue;
       const world = {
         ...spec,
         x: tileCenter(spec.x, this.tileSize),
@@ -162,6 +199,8 @@ export class LevelManager {
 
       const object = createEntity(this.scene, world);
       if (!object) continue;
+      // Tile position, so checkpoints can remember which coins were taken.
+      object.setData('spawnKey', `${spec.x},${spec.y}`);
       this.spawned.push(object);
 
       if (spec.type === 'goal') this.goal = object as Goal;

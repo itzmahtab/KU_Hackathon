@@ -1,5 +1,6 @@
 import { EMPTY_CHARS, TILE_KINDS, kindForChar } from '../data/legend';
 import type { LevelDef, SpawnSpec, TileKind } from '../types';
+import { isUpgradeId } from '../systems/Upgrades';
 
 export interface ValidationResult {
   errors: string[];
@@ -141,9 +142,94 @@ export function validateLevel(raw: unknown, source = '<level>'): ValidationResul
     } else if (goals.length > 1) {
       warn(`level has ${goals.length} goals; only the first one matters`);
     }
+
+    validateDecodify(level, objects.filter(isRecord) as SpawnSpec[], goals, fail, warn);
   }
 
   return { errors, warnings };
+}
+
+const KNOWN_THEMES = ['meadow', 'cave', 'dusk', 'lcd', 'amber', 'alert'];
+const SIZES = ['small', 'normal', 'big'];
+const POWERS = ['shield', 'overclock', 'magnet'];
+
+/**
+ * Rules for the Decodify: Corrupted Signal objects. Most of them exist to
+ * stop softlocks: a locked gate that can never open, a ring whose letter is
+ * not in the word, a code word with no rings.
+ */
+function validateDecodify(
+  level: Partial<LevelDef>,
+  objects: SpawnSpec[],
+  goals: SpawnSpec[],
+  fail: (message: string) => void,
+  warn: (message: string) => void,
+): void {
+  if (level.theme !== undefined && !KNOWN_THEMES.includes(String(level.theme))) {
+    warn(`unknown theme "${String(level.theme)}" falls back to meadow`);
+  }
+  if (level.upgrade !== undefined && !isUpgradeId(level.upgrade)) {
+    fail(`\`upgrade\` "${String(level.upgrade)}" is not a known upgrade`);
+  }
+  if (
+    level.hints !== undefined &&
+    (!Array.isArray(level.hints) || level.hints.some((h) => typeof h !== 'string'))
+  ) {
+    fail('`hints` must be an array of strings');
+  }
+  if (level.par !== undefined && (!isFiniteNumber(level.par) || level.par <= 0)) {
+    fail('`par` must be a positive number of seconds');
+  }
+
+  const code = typeof level.code === 'string' ? level.code.toUpperCase() : undefined;
+  if (level.code !== undefined && (!code || !/^[A-Z0-9]{1,12}$/.test(code))) {
+    fail('`code` must be 1-12 letters or digits');
+  }
+
+  const rings = objects.filter((o) => o.type === 'ring');
+  const seen = new Set<number>();
+  rings.forEach((ring) => {
+    const index = ring.index;
+    if (typeof index !== 'number' || !Number.isInteger(index) || index < 0) {
+      fail(`ring at (${ring.x}, ${ring.y}) needs an integer \`index\``);
+      return;
+    }
+    if (seen.has(index)) fail(`two rings share index ${index}`);
+    seen.add(index);
+    if (typeof ring.letter !== 'string' || ring.letter.length !== 1) {
+      fail(`ring ${index} needs a one-character \`letter\``);
+    } else if (code && code[index] !== ring.letter.toUpperCase()) {
+      fail(
+        `ring ${index} has letter "${ring.letter}" but code "${code}" has "${code[index] ?? '(nothing)'}" there`,
+      );
+    }
+  });
+  if (rings.length > 0 && !code) fail('level has rings but no `code` word');
+  if (code && rings.length !== code.length) {
+    fail(`code "${code}" has ${code.length} letters but the level has ${rings.length} rings`);
+  }
+
+  const bosses = objects.filter((o) => o.type === 'boss.corruptor');
+  if (bosses.length > 1) fail('only one `boss.corruptor` per level');
+
+  if (goals[0]?.locked === true && rings.length === 0 && bosses.length === 0) {
+    fail('the goal is `locked` but there are no rings or boss to unlock it (softlock)');
+  }
+
+  for (const object of objects) {
+    if (object.type === 'pad.size' && !SIZES.includes(String(object.to))) {
+      fail(`pad.size at (${object.x}, ${object.y}) needs \`to\`: small, normal or big`);
+    }
+    if (object.type === 'powerup' && !POWERS.includes(String(object.kind))) {
+      fail(`powerup at (${object.x}, ${object.y}) needs \`kind\`: shield, overclock or magnet`);
+    }
+    if (object.type === 'zone.stream' && !(Number(object.w) > 0 && Number(object.h) > 0)) {
+      fail(`zone.stream at (${object.x}, ${object.y}) needs positive \`w\` and \`h\``);
+    }
+  }
+
+  const gems = objects.filter((o) => o.type === 'gem.root');
+  if (gems.length > 1) warn('more than one gem.root: only one gem per level is counted');
 }
 
 /** Throws if a level is invalid. Convenient at runtime and in tests. */

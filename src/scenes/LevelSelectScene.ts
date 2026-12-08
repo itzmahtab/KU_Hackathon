@@ -3,9 +3,12 @@ import { GAME, SCENES } from '@/config/game';
 import { resolveTheme } from '@/config/theme';
 import { createBackground } from '@/core/background';
 import { WORLDS, type World } from '@/levels/worlds';
+import { allLevelIds, currentMaxLives, currentUpgrades } from '@/systems/Abilities';
 import { save } from '@/systems/SaveManager';
 import { gameState } from '@/systems/GameState';
+import { formatTime } from '@/systems/Progress';
 import { sfx } from '@/systems/Sfx';
+import { UPGRADES } from '@/systems/Upgrades';
 import type { LevelDef } from '@/types';
 
 interface Card {
@@ -15,9 +18,15 @@ interface Card {
   locked: boolean;
 }
 
+const CARD_W = 196;
+const CARD_H = 92;
+const CARD_GAP = 14;
+const ROW_H = 126;
+
 /**
- * Level select. Shows every level in the world, greys out locked ones, and
- * starts the chosen level. Progression is read from the save file.
+ * Level select. One row per world, so any number of worlds and levels fits
+ * on screen (starter bug B4: the old single row ran off-screen past 3 levels).
+ * Shows each level's best time, rank and Root Gem, plus Bit's abilities.
  */
 export class LevelSelectScene extends Phaser.Scene {
   private cards: Card[] = [];
@@ -28,50 +37,63 @@ export class LevelSelectScene extends Phaser.Scene {
   }
 
   create(): void {
-    const theme = resolveTheme('meadow');
+    this.cards = [];
+    const theme = resolveTheme('lcd');
     createBackground(this, theme, GAME.WIDTH);
+    this.add.rectangle(0, 0, GAME.WIDTH, GAME.HEIGHT, 0x0b1220, 0.35).setOrigin(0);
 
     this.add
-      .text(GAME.WIDTH / 2, 64, 'Choose a Level', {
+      .text(GAME.WIDTH / 2, 38, 'Choose a Level', {
         fontFamily: GAME.FONT,
-        fontSize: '42px',
+        fontSize: '34px',
         fontStyle: 'bold',
         color: '#ffffff',
         stroke: '#1b2430',
-        strokeThickness: 8,
+        strokeThickness: 7,
       })
       .setOrigin(0.5);
 
+    const ids = allLevelIds();
+    const owned = currentUpgrades();
+    const abilities = owned.size
+      ? [...owned].map((id) => UPGRADES[id].name).join(' · ')
+      : 'none yet: clear levels to grow stronger';
     this.add
-      .text(GAME.WIDTH / 2, 106, 'Beat a level to unlock the next one', {
-        fontFamily: GAME.FONT,
-        fontSize: '16px',
-        color: '#e6f0ff',
-      })
+      .text(
+        GAME.WIDTH / 2,
+        74,
+        `◆ Root Gems ${save.gemCount(ids)}/${ids.length}      Abilities: ${abilities}`,
+        {
+          fontFamily: GAME.MONO,
+          fontSize: '12px',
+          color: '#e6f0ff',
+          align: 'center',
+          wordWrap: { width: 900 },
+        },
+      )
       .setOrigin(0.5);
 
-    let worldIndex = 0;
-    for (const world of WORLDS) {
+    const top = 104;
+    WORLDS.forEach((world, worldIndex) => {
+      const rowY = top + worldIndex * ROW_H;
       this.add
-        .text(GAME.WIDTH / 2, 168 + worldIndex * 210, world.name, {
+        .text(GAME.WIDTH / 2, rowY + 8, world.name.toUpperCase(), {
           fontFamily: GAME.MONO,
-          fontSize: '14px',
+          fontSize: '12px',
           color: '#ffe9a8',
         })
         .setOrigin(0.5);
-
       world.levels.forEach((level, localIndex) => {
-        this.createCard(world, level, localIndex, 168 + worldIndex * 210 + 108);
+        this.createCard(world, level, localIndex, rowY + 22 + CARD_H / 2);
       });
-      worldIndex += 1;
-    }
+    });
 
     this.add
       .text(
         GAME.WIDTH / 2,
-        GAME.HEIGHT - 34,
-        '← →  select        ENTER  play        1-9  quick play        U  unlock all        ESC  back',
-        { fontFamily: GAME.MONO, fontSize: '13px', color: '#dbe7ff' },
+        GAME.HEIGHT - 22,
+        '← →  select     ENTER  play     1-9  quick play     U  unlock all     ESC  back',
+        { fontFamily: GAME.MONO, fontSize: '12px', color: '#dbe7ff' },
       )
       .setOrigin(0.5);
 
@@ -84,6 +106,8 @@ export class LevelSelectScene extends Phaser.Scene {
     for (const key of ['ENTER', 'SPACE', 'Z', 'W', 'UP']) {
       this.input.keyboard?.on(`keydown-${key}`, () => this.startSelected());
     }
+    // Judge shortcut (keep as is): unlocks every level, and with them every
+    // upgrade, because upgrades come from unlocked levels.
     this.input.keyboard?.on('keydown-U', () => {
       save.unlockAll(WORLDS.flatMap((w) => w.levels.map((l) => l.id)));
       this.scene.restart();
@@ -102,54 +126,56 @@ export class LevelSelectScene extends Phaser.Scene {
 
   private createCard(world: World, level: LevelDef, localIndex: number, y: number): void {
     const unlocked = save.isUnlocked(level.id);
-    const width = 230;
-    const height = 168;
-    const gap = 34;
-    const total = world.levels.length * width + (world.levels.length - 1) * gap;
-    const x = GAME.WIDTH / 2 - total / 2 + width / 2 + localIndex * (width + gap);
+    const count = world.levels.length;
+    const total = count * CARD_W + (count - 1) * CARD_GAP;
+    const x = GAME.WIDTH / 2 - total / 2 + CARD_W / 2 + localIndex * (CARD_W + CARD_GAP);
+    const best = save.bestFor(level.id);
 
-    const frame = this.add.rectangle(0, 0, width, height, 0x16202e, 0.92).setOrigin(0.5);
+    const frame = this.add.rectangle(0, 0, CARD_W, CARD_H, 0x16202e, 0.92).setOrigin(0.5);
     frame.setStrokeStyle(2, 0xffffff, 0.2);
 
     const number = this.add
-      .text(0, -height / 2 + 8, level.id, {
+      .text(-CARD_W / 2 + 10, -CARD_H / 2 + 7, `${this.cards.length + 1}  ·  ${level.id}`, {
         fontFamily: GAME.MONO,
-        fontSize: '13px',
+        fontSize: '11px',
         color: '#9fb4cc',
       })
-      .setOrigin(0.5, 0);
+      .setOrigin(0, 0);
+
+    const gem = this.add
+      .text(CARD_W / 2 - 10, -CARD_H / 2 + 5, best?.gem ? '◆' : '◇', {
+        fontFamily: GAME.MONO,
+        fontSize: '14px',
+        color: best?.gem ? '#7ef2ff' : '#55657a',
+      })
+      .setOrigin(1, 0);
 
     const name = this.add
-      .text(0, -22, level.name, {
+      .text(0, -6, level.name, {
         fontFamily: GAME.FONT,
-        fontSize: '22px',
+        fontSize: '17px',
         color: unlocked ? '#ffffff' : '#7d8ea6',
         align: 'center',
-        wordWrap: { width: width - 30 },
+        wordWrap: { width: CARD_W - 20 },
       })
       .setOrigin(0.5);
 
-    const best = save.bestFor(level.id);
+    const statsText = best
+      ? `${best.timeMs !== undefined ? formatTime(best.timeMs) : 'cleared'}${best.rank ? `  ·  ${best.rank}` : ''}`
+      : unlocked
+        ? 'not played yet'
+        : 'LOCKED';
     const stats = this.add
-      .text(0, 34, best ? `best  ${best.coins} coins  ·  ${best.score} pts` : 'not played yet', {
+      .text(0, 26, statsText, {
         fontFamily: GAME.MONO,
         fontSize: '12px',
-        color: '#b9c9dd',
+        color: unlocked ? '#b9c9dd' : '#c98a8a',
         align: 'center',
       })
       .setOrigin(0.5);
 
-    const badge = this.add
-      .text(0, height / 2 - 26, unlocked ? 'PLAY' : 'LOCKED', {
-        fontFamily: GAME.FONT,
-        fontSize: '14px',
-        fontStyle: 'bold',
-        color: unlocked ? '#7ef2d0' : '#c98a8a',
-      })
-      .setOrigin(0.5);
-
-    const container = this.add.container(x, y, [frame, number, name, stats, badge]);
-    container.setSize(width, height);
+    const container = this.add.container(x, y, [frame, number, gem, name, stats]);
+    container.setSize(CARD_W, CARD_H);
     container.setInteractive({ useHandCursor: true });
 
     const cardIndex = this.cards.length;
@@ -188,7 +214,7 @@ export class LevelSelectScene extends Phaser.Scene {
     }
 
     sfx.play('confirm');
-    gameState.startRun(card.level.id);
+    gameState.startRun(card.level.id, currentMaxLives());
     this.scene.start(SCENES.GAME, { levelId: card.level.id });
   }
 }
