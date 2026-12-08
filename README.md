@@ -148,7 +148,7 @@ ORACLE uses `askLines` and `askJson` from `src/ai/client.ts` (any OpenAI-compati
 **Offline behaviour (judges run without keys):**
 
 - The game is complete without AI. Every AI call has a hand-written fallback: the ORACLE `lines` and level `hints` in the level JSON, and three built-in boss taunts.
-- Order of preference: fresh AI reply → the last good AI reply cached in `localStorage` → the built-in text. The HUD badge says which: `ORACLE ● online`, `○ offline (cached lines)` or `○ offline (built-in lines)`.
+- Order of preference: fresh AI reply → the last good AI reply cached in `localStorage` → the built-in text. A status badge on the title screen, Level Select and in every level says which: `ORACLE AI ● ONLINE`, `○ OFFLINE · using saved AI lines` or `○ OFFLINE · using built-in lines`. It checks the endpoint itself (GET `/models`, no tokens) at start-up and every 15 s, so stopping or starting FreeLLMAPI shows up on its own.
 - Nothing ever waits on the model. Requests run in the background; hints and taunts show the fallback after at most 4 s / 3 s, and sector generation after at most 12 s; results are applied only if the level (or Level Select) is still open. Only one request runs at a time.
 - Generated sectors with no AI: the seeded plan is used instead (tested over 300 seeds: every one passes `validateLevel`, and its rings spell its code word).
 - Model output is treated as untrusted: at most 3 lines of 90 characters, markdown stripped, and any line with a link or key-like text dropped.

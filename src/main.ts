@@ -14,6 +14,7 @@ import { LevelSelectScene } from '@/scenes/LevelSelectScene';
 import { PauseScene } from '@/scenes/PauseScene';
 import { ResultScene } from '@/scenes/ResultScene';
 import { installDisplayToggles } from '@/ui/Display';
+import { startStatusWatch } from '@/ai/oracle';
 
 const config: Phaser.Types.Core.GameConfig = {
   type: Phaser.AUTO,
@@ -72,5 +73,6 @@ declare global {
 
 window.__DECODIFY__ = game;
 installDisplayToggles();
+startStatusWatch();
 
 export default game;
