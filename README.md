@@ -48,6 +48,8 @@ On Windows PowerShell, use `npm.cmd install` / `npm.cmd run dev` / `npm.cmd run 
 | Live physics tuning panel                      | `~` / `` ` ``                                  |
 | Unlock all levels and abilities (Level Select) | `U`                                            |
 | Quick-play a level (Level Select)              | `1`–`9`                                        |
+| Generate a bonus sector (Level Select)         | `G` (`Shift+G`: ask the AI again)              |
+| Change the sector seed (Level Select)          | `[` / `]`                                      |
 | Reset saved progress (Title, press twice)      | `R`                                            |
 
 ## Levels
@@ -133,20 +135,22 @@ The brief called the starter "buggy, bad UX". We found and fixed:
 
 ## AI feature: ORACLE (optional bonus track), and how it behaves offline
 
-ORACLE uses `askLines` from `src/ai/client.ts` (any OpenAI-compatible `/v1` endpoint, e.g. FreeLLMAPI) in three ways:
+ORACLE uses `askLines` and `askJson` from `src/ai/client.ts` (any OpenAI-compatible `/v1` endpoint, e.g. FreeLLMAPI). It covers all three reference patterns from `docs/AI.md`: dynamic NPC lines (Demo A), procedural levels (Demo B) and adaptive hints (Demo C).
 
 1. **ORACLE terminals** in five levels greet Bit with lines that react to deaths, time and abilities.
 2. **Adaptive hints**: after 3 deaths in the same area (within 6 tiles), ORACLE gives a hint for that spot.
 3. **Boss taunts**: The Corruptor taunts Bit at the start of each phase.
 4. **Ask ORACLE (`O`)** in any level for a hint about where you are and how many rings are left. The HUD badge (`ORACLE ○ offline · O: ask`) makes the feature visible within seconds.
+5. **Generated Sectors (`G` on Level Select)**: schema-validated procedural rooms. The model writes a small JSON _Sector Plan_ (name, code word, theme, 6-10 segments chosen from a fixed list such as `gap`, `ledge`, `mover`, `drone`, and ORACLE's briefing). `src/ai/sector.ts` checks it against a strict schema; if it fails, it asks once more with the exact errors in the prompt. The game then builds the room from hand-made segments that need only a normal jump, runs the result through `validateLevel()`, and only then calls `registerLevel()`. The same seed always gives the same room (`[` `]` change the seed; the last good AI plan per seed is cached, `Shift+G` asks again). With no AI, a seeded generator writes the plan, so the button works offline too. The level's opening hint says where the plan came from: `AI-planned`, `cached AI plan` or `offline seed plan`.
 
-**In one sentence:** the model only decides _what ORACLE and The Corruptor say_ (short lines, hints and taunts); the game guarantees that every level, gate, ability and the boss work identically with no model at all.
+**In one sentence:** the model decides _what ORACLE and The Corruptor say_ and _how a bonus sector is themed and paced_; the game guarantees that every room it builds is valid and beatable, and that every level, gate, ability and the boss work identically with no model at all.
 
 **Offline behaviour (judges run without keys):**
 
 - The game is complete without AI. Every AI call has a hand-written fallback: the ORACLE `lines` and level `hints` in the level JSON, and three built-in boss taunts.
 - Order of preference: fresh AI reply → the last good AI reply cached in `localStorage` → the built-in text. The HUD badge says which: `ORACLE ● online`, `○ offline (cached lines)` or `○ offline (built-in lines)`.
-- Nothing ever waits on the model. Requests run in the background; hints and taunts show the fallback after at most 4 s / 3 s; results are applied only if the level is still running. Only one request runs at a time.
+- Nothing ever waits on the model. Requests run in the background; hints and taunts show the fallback after at most 4 s / 3 s, and sector generation after at most 12 s; results are applied only if the level (or Level Select) is still open. Only one request runs at a time.
+- Generated sectors with no AI: the seeded plan is used instead (tested over 300 seeds: every one passes `validateLevel`, and its rings spell its code word).
 - Model output is treated as untrusted: at most 3 lines of 90 characters, markdown stripped, and any line with a link or key-like text dropped.
 - A production build with no `VITE_AI_BASE_URL` makes **no network request at all** and goes straight to the built-in lines.
 
@@ -167,19 +171,20 @@ All art (Bit, tiles, rings, gate, drones, the boss, backgrounds) is drawn at run
 
 ## Project map (what we added)
 
-| Path                                      | What                                                                                               |
-| :---------------------------------------- | :------------------------------------------------------------------------------------------------- |
-| `src/entities/Ball.ts`                    | Bit: movement, abilities, sizes, power-ups, rendering                                              |
-| `src/entities/*.ts`, `src/entities/boss/` | Rings, gate, checkpoints, pads, streams, blocks, drone, gems, capsules, ORACLE, boss               |
-| `src/systems/Upgrades.ts`, `Abilities.ts` | Abilities earned per level (pure + save-backed)                                                    |
-| `src/systems/Progress.ts`                 | Code word decoding, ranks, time format, death clustering (pure)                                    |
-| `src/systems/GameState.ts`                | Attempts, checkpoints, rings, timer, deaths                                                        |
-| `src/systems/Sfx.ts`                      | Synth sound effects + mute                                                                         |
-| `src/ai/oracle.ts`                        | ORACLE: prompts, cache, fallbacks, sanitising                                                      |
-| `src/ui/Display.ts`, `index.html`         | Handheld frame and LCD mode                                                                        |
-| `src/scenes/`                             | HUD, Result (rank + upgrade card), Level Select (grid), Ending                                     |
-| `src/levels/world1–3/`                    | The seven levels                                                                                   |
-| `tests/unit/`                             | 61 unit tests (upgrades, ranks, decoding, validator rules, save, ORACLE fallback, sound, attempts) |
+| Path                                      | What                                                                                              |
+| :---------------------------------------- | :------------------------------------------------------------------------------------------------ |
+| `src/entities/Ball.ts`                    | Bit: movement, abilities, sizes, power-ups, rendering                                             |
+| `src/entities/*.ts`, `src/entities/boss/` | Rings, gate, checkpoints, pads, streams, blocks, drone, gems, capsules, ORACLE, boss              |
+| `src/systems/Upgrades.ts`, `Abilities.ts` | Abilities earned per level (pure + save-backed)                                                   |
+| `src/systems/Progress.ts`                 | Code word decoding, ranks, time format, death clustering (pure)                                   |
+| `src/systems/GameState.ts`                | Attempts, checkpoints, rings, timer, deaths                                                       |
+| `src/systems/Sfx.ts`                      | Synth sound effects + mute                                                                        |
+| `src/ai/oracle.ts`                        | ORACLE: prompts, cache, fallbacks, sanitising                                                     |
+| `src/ai/sector.ts`                        | Generated Sectors: plan schema, AI request + retry, seeded fallback, segment assembler            |
+| `src/ui/Display.ts`, `index.html`         | Handheld frame and LCD mode                                                                       |
+| `src/scenes/`                             | HUD, Result (rank + upgrade card), Level Select (grid), Ending                                    |
+| `src/levels/world1–3/`                    | The seven levels                                                                                  |
+| `tests/unit/`                             | 67 unit tests (upgrades, ranks, decoding, validator rules, save, ORACLE fallback, sectors, sound) |
 
 ## Scripts and submission check
 
@@ -189,7 +194,7 @@ All art (Bit, tiles, rings, gate, drones, the boss, backgrounds) is drawn at run
 | `npm run check`                     | Decodify identity check, key scan, `validate`, `typecheck`, `test`, `build` |
 | `npm run validate`                  | Validate every level JSON (including the Decodify rules)                    |
 | `npm test`                          | Vitest unit tests                                                           |
-| `npm run test:e2e`                  | Playwright smoke tests (boot, play, decode 1-1, next level)                 |
+| `npm run test:e2e`                  | Playwright smoke tests (boot, play, decode 1-1, next level, offline sector) |
 | `npm run build` / `npm run preview` | Static build into `dist/` / serve it                                        |
 
 ## Deploying

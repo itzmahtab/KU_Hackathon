@@ -1,10 +1,10 @@
-import { allLevels } from '@/levels/worlds';
+import { campaignLevels } from '@/levels/worlds';
 import { save } from '@/systems/SaveManager';
 import { maxLivesFor, upgradesFor, UPGRADES, type UpgradeId } from '@/systems/Upgrades';
 
 /** Upgrades Bit owns right now, from the save file. */
 export function currentUpgrades(): Set<UpgradeId> {
-  return upgradesFor(allLevels(), save.unlockedIds());
+  return upgradesFor(campaignLevels(), save.unlockedIds());
 }
 
 /** Max hearts right now (Armour adds one). */
@@ -19,5 +19,5 @@ export function upgradeNames(owned: Set<UpgradeId>): string[] {
 
 /** Every level id, in play order. */
 export function allLevelIds(): string[] {
-  return allLevels().map((level) => level.id);
+  return campaignLevels().map((level) => level.id);
 }

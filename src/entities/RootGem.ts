@@ -3,7 +3,7 @@ import { DEPTH } from '@/config/game';
 import { bus } from '@/core/EventBus';
 import { TEX } from '@/core/textures';
 import { joinTriggers, type Trigger } from '@/entities/Trigger';
-import { allLevels } from '@/levels/worlds';
+import { campaignLevels } from '@/levels/worlds';
 import { gameState } from '@/systems/GameState';
 import { save } from '@/systems/SaveManager';
 import { sfx } from '@/systems/Sfx';
@@ -48,7 +48,7 @@ export class RootGem extends Phaser.Physics.Arcade.Image implements Trigger {
     this.body.enable = false;
     const levelId = gameState.currentLevelId;
     save.markGem(levelId);
-    const total = save.gemCount(allLevels().map((level) => level.id));
+    const total = save.gemCount(campaignLevels().map((level) => level.id));
     sfx.play('gem');
     const scene = this.scene as GameScene;
     scene.burstAt(this.x, this.y, 0x7ef2ff, 16);
